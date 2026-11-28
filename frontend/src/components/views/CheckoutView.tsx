@@ -308,8 +308,18 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                           </div>
                         </div>
 
-                        <span className="rounded-full bg-amberPastel-100 px-2 py-0.5 text-[10px] font-semibold text-amberPastel-800">
-                          {pedido ? pedido.estado : mesa.estado}
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                            mesa.estado === 'EN_PAGO'
+                              ? 'bg-sage-100 text-sage-800 border border-sage-200'
+                              : 'bg-amberPastel-100 text-amberPastel-800'
+                          }`}
+                        >
+                          {mesa.estado === 'EN_PAGO'
+                            ? 'Cuenta generada'
+                            : pedido
+                            ? pedido.estado
+                            : mesa.estado}
                         </span>
                       </div>
 

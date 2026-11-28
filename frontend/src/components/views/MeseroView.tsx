@@ -12,6 +12,8 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Clock,
+  Receipt,
+  X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { soundManager } from '@/lib/audio';
@@ -23,6 +25,7 @@ interface MeseroViewProps {
   pedidos?: Pedido[];
   onOrderCreated: (pedido: any) => void;
   onUpdatePedidoEstado?: (pedidoId: number, estado: EstadoPedido) => Promise<void>;
+  onGenerarCuenta?: (mesaId: number) => Promise<void>;
   onDesocuparMesa?: (mesaId: number) => Promise<void>;
   showToast: (msg: string, type?: 'success' | 'alert' | 'error') => void;
 }
@@ -40,6 +43,7 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
   pedidos = [],
   onOrderCreated,
   onUpdatePedidoEstado,
+  onGenerarCuenta,
   onDesocuparMesa,
   showToast,
 }) => {
@@ -49,24 +53,34 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deliveringId, setDeliveringId] = useState<number | null>(null);
   const [isDesocupando, setIsDesocupando] = useState(false);
+  const [showCuentaModal, setShowCuentaModal] = useState(false);
+  const [isGenerandoCuenta, setIsGenerandoCuenta] = useState(false);
 
   const selectedMesa = mesas.find((m) => m.id === selectedMesaId);
 
   // Pedidos listos en cocina que esperan ser recogidos y servidos por el mesero
   const pedidosListos = pedidos.filter((p) => p.estado === 'LISTO');
 
-  // Comandas activas para la mesa seleccionada actualmente
+  // Comandas activas (no pagadas ni canceladas) para la mesa seleccionada
   const pedidosMesaActual = pedidos.filter(
-    (p) => p.mesaId === selectedMesaId && p.estado !== 'CANCELADO'
+    (p) => p.mesaId === selectedMesaId && p.estado !== 'CANCELADO' && p.estado !== 'PAGADO'
   );
   const pedidosListosMesaActual = pedidosMesaActual.filter((p) => p.estado === 'LISTO');
-  const pedidosCocinandoMesaActual = pedidosMesaActual.filter((p) => p.estado === 'EN_PREPARACION');
-  const pedidosPendientesMesaActual = pedidosMesaActual.filter((p) => p.estado === 'PENDIENTE');
+  const pedidosCocinandoMesaActual = pedidosMesaActual.filter(
+    (p) => p.estado === 'EN_PREPARACION' || p.estado === 'PENDIENTE'
+  );
+  const pedidosEntregadosMesaActual = pedidosMesaActual.filter((p) => p.estado === 'ENTREGADO');
+
+  // Total acumulado de cuenta para la mesa seleccionada
+  const totalCuentaMesaActual = pedidosMesaActual.reduce((acc, p) => acc + Number(p.total), 0);
+  const subtotalCuentaMesaActual = Number((totalCuentaMesaActual / 1.18).toFixed(2));
+  const igvCuentaMesaActual = Number((totalCuentaMesaActual - subtotalCuentaMesaActual).toFixed(2));
 
   // Estado de ocupación de la mesa activa
   const isMesaActualOcupada =
     selectedMesa?.estado === 'OCUPADA' ||
-    pedidosMesaActual.some((p) => p.estado !== 'ENTREGADO');
+    selectedMesa?.estado === 'EN_PAGO' ||
+    pedidosMesaActual.length > 0;
 
   // Filtrado de platos por categoría
   const filteredPlatos = selectedCategoriaId
@@ -274,9 +288,9 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
           {mesas.map((mesa) => {
             const isSelected = mesa.id === selectedMesaId;
 
-            // Comandas activas para esta mesa específica
+            // Comandas activas (no pagadas ni canceladas) para esta mesa
             const pedidosMesa = pedidos.filter(
-              (p) => p.mesaId === mesa.id && p.estado !== 'CANCELADO'
+              (p) => p.mesaId === mesa.id && p.estado !== 'CANCELADO' && p.estado !== 'PAGADO'
             );
             const pedidosListosMesa = pedidosMesa.filter((p) => p.estado === 'LISTO');
             const pedidosCocinandoMesa = pedidosMesa.filter((p) => p.estado === 'EN_PREPARACION');
@@ -285,8 +299,9 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
             const hasListo = pedidosListosMesa.length > 0;
             const hasCocinando = pedidosCocinandoMesa.length > 0;
             const hasPendiente = pedidosPendientesMesa.length > 0;
+            const isEnPago = mesa.estado === 'EN_PAGO';
             const isOcupada =
-              mesa.estado === 'OCUPADA' || hasListo || hasCocinando || hasPendiente;
+              mesa.estado === 'OCUPADA' || isEnPago || pedidosMesa.length > 0;
 
             return (
               <button
@@ -336,6 +351,10 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
                 ) : hasPendiente ? (
                   <span className="mt-2.5 rounded-full bg-sand-100 px-2.5 py-1 text-xs font-medium text-charcoal-700">
                     En cola
+                  </span>
+                ) : isEnPago ? (
+                  <span className="mt-2.5 rounded-full bg-amberPastel-100 px-2.5 py-1 text-xs font-semibold text-amberPastel-800">
+                    En pago
                   </span>
                 ) : isOcupada ? (
                   <span className="mt-2.5 rounded-full bg-amberPastel-100 px-2.5 py-1 text-xs font-medium text-amberPastel-700">
@@ -440,36 +459,73 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
 
         {/* 3. Panel Lateral: Estado de Mesa, Cocinando, Listo y Comanda Activa (4 cols) */}
         <div className="lg:col-span-5 xl:col-span-4 space-y-4">
-          {/* Card de Estado de Mesa y Acción para Desocuparla */}
+          {/* Card de Estado de Mesa, Cuenta y Acción para Desocuparla */}
           <div className="rounded-2xl border border-sand-200 bg-white p-5 shadow-2xs">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-charcoal-900">
                   Mesa #{selectedMesa?.numero}
                 </h3>
                 <p className="text-xs sm:text-sm text-charcoal-600 mt-0.5">
-                  {isMesaActualOcupada
+                  {selectedMesa?.estado === 'EN_PAGO'
+                    ? 'Cuenta solicitada (En pago)'
+                    : isMesaActualOcupada
                     ? 'Comensales en mesa (Ocupada)'
                     : 'Mesa desocupada (Disponible)'}
                 </p>
               </div>
 
-              {isMesaActualOcupada ? (
-                <button
-                  onClick={handleDesocuparMesaClick}
-                  disabled={isDesocupando}
-                  className="flex items-center space-x-2 rounded-xl border border-sand-300 bg-sand-50 px-4 py-2 text-xs sm:text-sm font-semibold text-charcoal-800 hover:bg-sand-100 disabled:opacity-50 btn-action transition-all"
-                >
-                  <CheckCircle2 className="h-4 w-4 text-sage-600" />
-                  <span>{isDesocupando ? 'Liberando...' : 'Desocupar Mesa'}</span>
-                </button>
-              ) : (
+              {!isMesaActualOcupada && (
                 <span className="rounded-xl bg-sage-50 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-sage-700 border border-sage-200">
                   Disponible
                 </span>
               )}
             </div>
+
+            {isMesaActualOcupada && (
+              <div className="mt-3.5 pt-3 border-t border-sand-100 flex flex-wrap gap-2">
+                {pedidosMesaActual.length > 0 && (
+                  <button
+                    onClick={() => setShowCuentaModal(true)}
+                    className="flex-1 flex items-center justify-center space-x-1.5 rounded-xl bg-sage-600 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-sage-700 btn-action shadow-xs transition-all"
+                  >
+                    <Receipt className="h-4 w-4" />
+                    <span>Generar Cuenta (S/ {totalCuentaMesaActual.toFixed(2)})</span>
+                  </button>
+                )}
+                <button
+                  onClick={handleDesocuparMesaClick}
+                  disabled={isDesocupando}
+                  className="flex items-center justify-center space-x-1.5 rounded-xl border border-sand-300 bg-sand-50 px-3.5 py-2 text-xs font-semibold text-charcoal-700 hover:bg-sand-100 disabled:opacity-50 btn-action transition-all"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 text-sage-600" />
+                  <span>{isDesocupando ? 'Liberando...' : 'Desocupar'}</span>
+                </button>
+              </div>
+            )}
           </div>
+
+          {/* Card de consumo ya servido en mesa (listo para generar cuenta) */}
+          {pedidosEntregadosMesaActual.length > 0 && (
+            <div className="rounded-2xl border border-sand-200 bg-white p-5 shadow-2xs">
+              <div className="flex items-center justify-between pb-2.5 border-b border-sand-100">
+                <h3 className="text-sm font-bold text-charcoal-900">Consumo Servido en Mesa</h3>
+                <span className="rounded-full bg-sage-100 px-2.5 py-0.5 text-xs font-semibold text-sage-800">
+                  Entregado
+                </span>
+              </div>
+              <div className="mt-3 space-y-2">
+                {pedidosEntregadosMesaActual.map((p) => (
+                  <div key={p.id} className="text-xs flex justify-between text-charcoal-800">
+                    <span>
+                      Comanda #{p.id} ({p.detalles?.length || 0} ítems)
+                    </span>
+                    <span className="font-bold">S/ {Number(p.total).toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Card si la mesa tiene platos listos para servir */}
           {pedidosListosMesaActual.length > 0 && (
@@ -674,6 +730,90 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
           </div>
         </div>
       </div>
+      {/* Modal de Cuenta generada en Mesa (RF-09) */}
+      {showCuentaModal && selectedMesa && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal-900/40 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-sand-200">
+            <div className="flex items-center justify-between pb-3 border-b border-sand-200">
+              <div className="flex items-center space-x-2">
+                <Receipt className="h-5 w-5 text-sage-700" />
+                <h3 className="text-base font-bold text-charcoal-900">
+                  Cuenta — Mesa #{selectedMesa.numero}
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowCuentaModal(false)}
+                className="rounded-lg p-1 text-charcoal-500 hover:bg-sand-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 max-h-64 overflow-y-auto space-y-2.5 border-b border-sand-200 pb-4">
+              {pedidosMesaActual.map((p) => (
+                <div key={p.id} className="space-y-1">
+                  <p className="text-[11px] font-bold text-charcoal-500 uppercase">
+                    Comanda #{p.id}
+                  </p>
+                  {p.detalles?.map((det, idx) => (
+                    <div key={idx} className="flex justify-between text-xs text-charcoal-800">
+                      <span>
+                        {det.cantidad}x {det.plato?.nombre || 'Ítem'}
+                      </span>
+                      <span className="font-semibold">
+                        S/ {(det.cantidad * Number(det.precioUnitario)).toFixed(2)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 space-y-1.5 text-xs text-charcoal-700">
+              <div className="flex justify-between">
+                <span>Base Imponible (Subtotal):</span>
+                <span>S/ {subtotalCuentaMesaActual.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>I.G.V. (18%):</span>
+                <span>S/ {igvCuentaMesaActual.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between border-t border-sand-200 pt-2 text-base font-bold text-charcoal-900">
+                <span>Total Cuenta:</span>
+                <span className="text-sage-700">S/ {totalCuentaMesaActual.toFixed(2)}</span>
+              </div>
+            </div>
+
+            <div className="mt-5 flex space-x-2">
+              <button
+                onClick={async () => {
+                  if (!onGenerarCuenta) {
+                    setShowCuentaModal(false);
+                    return;
+                  }
+                  setIsGenerandoCuenta(true);
+                  try {
+                    await onGenerarCuenta(selectedMesa.id);
+                    setShowCuentaModal(false);
+                  } finally {
+                    setIsGenerandoCuenta(false);
+                  }
+                }}
+                disabled={isGenerandoCuenta}
+                className="flex-1 rounded-xl bg-sage-600 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-sage-700 disabled:opacity-50 btn-action"
+              >
+                {isGenerandoCuenta ? 'Enviando a Caja...' : 'Enviar Cuenta a Caja'}
+              </button>
+              <button
+                onClick={() => setShowCuentaModal(false)}
+                className="rounded-xl border border-sand-300 px-4 py-2.5 text-xs sm:text-sm font-medium text-charcoal-700 hover:bg-sand-50"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -4,12 +4,13 @@ import React from 'react';
 import { Rol } from '@/types';
 
 interface HeaderProps {
-  currentTab: 'mesero' | 'cocina';
-  onSelectTab: (tab: 'mesero' | 'cocina') => void;
+  currentTab: 'mesero' | 'cocina' | 'caja';
+  onSelectTab: (tab: 'mesero' | 'cocina' | 'caja') => void;
   currentUser: { nombre: string; rol: Rol } | null;
   onOpenLogin: () => void;
   isConnected: boolean;
   pedidosListosCount?: number;
+  cuentasPendientesCount?: number;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -19,6 +20,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenLogin,
   isConnected,
   pedidosListosCount = 0,
+  cuentasPendientesCount = 0,
 }) => {
   return (
     <header className="sticky top-0 z-30 border-b border-sand-200 bg-white/95 backdrop-blur-sm shadow-2xs">
@@ -58,6 +60,22 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             <span>Cocina</span>
+          </button>
+
+          <button
+            onClick={() => onSelectTab('caja')}
+            className={`relative flex items-center justify-center rounded-lg px-4 sm:px-5 py-2 sm:py-2.5 text-sm sm:text-base font-semibold btn-action transition-all ${
+              currentTab === 'caja'
+                ? 'bg-white text-sage-800 shadow-sm'
+                : 'text-charcoal-700 hover:text-charcoal-900'
+            }`}
+          >
+            <span>Caja</span>
+            {cuentasPendientesCount > 0 && (
+              <span className="ml-2 inline-flex items-center justify-center rounded-full bg-sage-100 px-2 py-0.5 text-xs font-bold text-sage-800">
+                {cuentasPendientesCount}
+              </span>
+            )}
           </button>
         </nav>
 

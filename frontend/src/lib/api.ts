@@ -58,10 +58,15 @@ export const api = {
       body: JSON.stringify(data),
     }),
 
-  // Categorías y Platos
+  // Categorías y Carta
   getCategorias: () => request<Categoria[]>('/categorias'),
   getPlatos: (soloActivos: boolean = true) =>
     request<Plato[]>(`/platos?soloActivos=${soloActivos}`),
+  actualizarPlato: (id: number, data: Partial<Plato>) =>
+    request<Plato>(`/platos/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
   verificarDisponibilidad: (id: number) =>
     request<{ platoId: number; nombre: string; disponible: boolean; insumosFaltantes: any[] }>(
       `/platos/${id}/disponibilidad`

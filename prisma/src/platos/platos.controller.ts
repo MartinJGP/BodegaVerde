@@ -1,9 +1,13 @@
 import { Controller, Get, Post, Patch, Body, Param, Query } from '@nestjs/common';
 import { PlatosService } from './platos.service.js';
+import { PedidosGateway } from '../pedidos/pedidos.gateway.js';
 
 @Controller('platos')
 export class PlatosController {
-  constructor(private readonly platosService: PlatosService) {}
+  constructor(
+    private readonly platosService: PlatosService,
+    private readonly pedidosGateway: PedidosGateway,
+  ) {}
 
   @Get()
   findAll(@Query('soloActivos') soloActivos?: string) {
@@ -26,8 +30,10 @@ export class PlatosController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() data: any) {
-    return this.platosService.update(+id, data);
+  async update(@Param('id') id: string, @Body() data: any) {
+    const platoActualizado = await this.platosService.update(+id, data);
+    this.pedidosGateway.notificarCartaActualizada(platoActualizado);
+    return platoActualizado;
   }
 
   @Post(':id/receta')

@@ -49,7 +49,8 @@ export class PlatosService {
   update(id: number, data: any) {
     return this.prisma.plato.update({
       where: { id },
-      data
+      data,
+      include: { categoria: true },
     });
   }
 

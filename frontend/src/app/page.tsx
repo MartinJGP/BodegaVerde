@@ -6,7 +6,7 @@ import { LoginModal } from '@/components/LoginModal';
 import { NotificationToast } from '@/components/NotificationToast';
 import { MeseroView } from '@/components/views/MeseroView';
 import { CocinaView } from '@/components/views/CocinaView';
-// import { CheckoutView } from '@/components/views/CheckoutView';
+import { CheckoutView } from '@/components/views/CheckoutView';
 import { api } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 import { soundManager } from '@/lib/audio';
@@ -20,7 +20,7 @@ import {
 } from '@/types';
 
 export default function Home() {
-  const [currentTab, setCurrentTab] = useState<'mesero' | 'cocina'>('mesero');
+  const [currentTab, setCurrentTab] = useState<'mesero' | 'cocina' | 'caja'>('mesero');
   const [currentUser, setCurrentUser] = useState<{ nombre: string; rol: Rol } | null>({
     nombre: 'Carlos Mesero',
     rol: 'MESERO',
@@ -75,7 +75,7 @@ export default function Home() {
       ] = await Promise.allSettled([
         api.getMesas(),
         api.getCategorias(),
-        api.getPlatos(),
+        api.getPlatos(false),
         api.getPedidos(),
       ]);
 
@@ -143,6 +143,12 @@ export default function Home() {
       );
     });
 
+    socket.on('carta_actualizada', (platoActualizado: Plato) => {
+      setPlatos((prev) =>
+        prev.map((p) => (p.id === platoActualizado.id ? { ...p, ...platoActualizado } : p))
+      );
+    });
+
     return () => {
       socket.off('connect');
       socket.off('disconnect');
@@ -150,6 +156,7 @@ export default function Home() {
       socket.off('pedido_actualizado');
       socket.off('notificar_mesero');
       socket.off('mesa_actualizada');
+      socket.off('carta_actualizada');
     };
   }, [loadInitialData, showToast]);
 
@@ -163,6 +170,21 @@ export default function Home() {
       prev.map((p) => (p.id === pedidoId ? { ...p, estado: nuevoEstado } : p))
     );
     api.getMesas().then(setMesas).catch(() => {});
+  };
+
+  // Generar cuenta para mesa y marcar en pago hacia caja
+  const handleGenerarCuenta = async (mesaId: number) => {
+    try {
+      await api.actualizarMesa(mesaId, { estado: 'EN_PAGO' });
+      setMesas((prev) =>
+        prev.map((m) => (m.id === mesaId ? { ...m, estado: 'EN_PAGO' } : m))
+      );
+      const mesaNum = mesas.find((m) => m.id === mesaId)?.numero || mesaId;
+      showToast(`Cuenta de Mesa #${mesaNum} enviada a Caja`, 'success');
+      soundManager.playActionComplete();
+    } catch (err: any) {
+      showToast(err.message || 'Error al generar cuenta de la mesa', 'error');
+    }
   };
 
   // Desocupar mesa y dejarla disponible para nuevos comensales
@@ -195,7 +217,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-sand-50 flex flex-col">
-      {/* Barra Superior con selector de Mesero y Cocina */}
+      {/* Barra Superior con selector de Mesero, Cocina y Caja */}
       <Header
         currentTab={currentTab}
         onSelectTab={setCurrentTab}
@@ -203,6 +225,7 @@ export default function Home() {
         onOpenLogin={() => setIsLoginOpen(true)}
         isConnected={isConnected}
         pedidosListosCount={pedidosListosCount}
+        cuentasPendientesCount={cuentasPendientesCount}
       />
 
       {/* Contenido Principal */}
@@ -224,13 +247,32 @@ export default function Home() {
                 pedidos={pedidos}
                 onOrderCreated={handleOrderCreated}
                 onUpdatePedidoEstado={handleUpdatePedidoEstado}
+                onGenerarCuenta={handleGenerarCuenta}
                 onDesocuparMesa={handleDesocuparMesa}
                 showToast={showToast}
               />
             )}
 
             {currentTab === 'cocina' && (
-              <CocinaView initialPedidos={pedidos} showToast={showToast} />
+              <CocinaView
+                initialPedidos={pedidos}
+                platos={platos}
+                onPlatoUpdated={(actualizado) => {
+                  setPlatos((prev) =>
+                    prev.map((p) => (p.id === actualizado.id ? { ...p, ...actualizado } : p))
+                  );
+                }}
+                showToast={showToast}
+              />
+            )}
+
+            {currentTab === 'caja' && (
+              <CheckoutView
+                mesas={mesas}
+                pedidos={pedidos}
+                onCobroCompletado={loadInitialData}
+                showToast={showToast}
+              />
             )}
           </>
         )}
@@ -242,6 +284,9 @@ export default function Home() {
         onClose={() => setIsLoginOpen(false)}
         onLoginSuccess={(user) => {
           setCurrentUser(user);
+          if (user.rol === 'COCINERO') setCurrentTab('cocina');
+          else if (user.rol === 'CAJERO') setCurrentTab('caja');
+          else if (user.rol === 'MESERO') setCurrentTab('mesero');
           showToast(`Sesión iniciada como ${user.nombre}`, 'success');
         }}
       />

@@ -33,6 +33,12 @@ export class PedidosGateway {
     }
   }
 
+  notificarCartaActualizada(plato: any) {
+    if (this.server) {
+      this.server.emit('carta_actualizada', plato);
+    }
+  }
+
   @SubscribeMessage('cambiar_estado')
   handleCambiarEstado(@MessageBody() data: { pedidoId: number; estado: string }) {
     if (this.server) {
