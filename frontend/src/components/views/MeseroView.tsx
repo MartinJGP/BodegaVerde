@@ -366,7 +366,7 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
                   : 'bg-sand-100 text-charcoal-700 hover:bg-sand-200'
               }`}
             >
-              Todos los platos
+              Toda la carta
             </button>
             {categorias.map((cat) => (
               <button
@@ -591,7 +591,7 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
             <div className="mt-4 max-h-[320px] space-y-3.5 overflow-y-auto pr-1">
               {cart.length === 0 ? (
                 <div className="py-10 text-center text-xs sm:text-sm text-charcoal-500">
-                  Seleccione platos de la carta para añadirlos a la comanda
+                  Seleccione ítems de la carta para añadirlos a la comanda
                 </div>
               ) : (
                 cart.map((item) => (

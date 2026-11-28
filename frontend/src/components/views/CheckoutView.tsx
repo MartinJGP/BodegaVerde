@@ -322,7 +322,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                             </span>
                           </div>
                           <p className="mt-1 text-[11px] text-charcoal-700/60 truncate">
-                            Atendido por: {pedido.usuario?.nombre || 'Mesero'} • {pedido.detalles?.length || 0} platos
+                            Atendido por: {pedido.usuario?.nombre || 'Mesero'} • {pedido.detalles?.length || 0} ítems
                           </p>
                           <div className="mt-3 flex space-x-2">
                             <button
