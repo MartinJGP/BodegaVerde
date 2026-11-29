@@ -75,7 +75,18 @@ export class ComprobantesService {
         fechaEmision: { gte: hoy },
         estado: EstadoComprobante.EMITIDO,
       },
-      include: { pagos: true },
+      include: {
+        pagos: true,
+        pedido: {
+          include: {
+            detalles: {
+              include: {
+                plato: { include: { categoria: true } },
+              },
+            },
+          },
+        },
+      },
     });
 
     let totalRecaudado = 0;
@@ -87,6 +98,10 @@ export class ComprobantesService {
       YAPE: 0,
       PLIN: 0,
     };
+    const itemsMap = new Map<
+      number,
+      { platoId: number; nombre: string; categoria: string; cantidad: number; recaudado: number }
+    >();
 
     for (const c of comprobantesHoy) {
       const monto = Number(c.total);
@@ -98,7 +113,23 @@ export class ComprobantesService {
         const pMonto = Number(p.monto);
         desgloseMetodos[p.metodoPago] = (desgloseMetodos[p.metodoPago] || 0) + pMonto;
       }
+
+      for (const det of c.pedido?.detalles || []) {
+        const key = det.platoId;
+        const prev = itemsMap.get(key) || {
+          platoId: key,
+          nombre: det.plato?.nombre || `Ítem #${key}`,
+          categoria: det.plato?.categoria?.nombre || 'Carta',
+          cantidad: 0,
+          recaudado: 0,
+        };
+        prev.cantidad += det.cantidad;
+        prev.recaudado = Number((prev.recaudado + det.cantidad * Number(det.precioUnitario)).toFixed(2));
+        itemsMap.set(key, prev);
+      }
     }
+
+    const itemsVendidos = Array.from(itemsMap.values()).sort((a, b) => b.cantidad - a.cantidad);
 
     return {
       fecha: new Date().toISOString().split('T')[0],
@@ -107,6 +138,7 @@ export class ComprobantesService {
       totalFacturas,
       totalRecaudado: Number(totalRecaudado.toFixed(2)),
       desgloseMetodos,
+      itemsVendidos,
     };
   }
 

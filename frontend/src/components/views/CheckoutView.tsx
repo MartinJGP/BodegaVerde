@@ -532,6 +532,57 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
             </div>
           </div>
 
+            {/* Historial de Ítems / Comidas Vendidas Hoy */}
+            <div className="rounded-xl border border-sand-200 bg-white shadow-xs overflow-hidden">
+              <div className="flex items-center justify-between border-b border-sand-200 px-5 py-3.5">
+                <h3 className="text-xs font-semibold text-charcoal-900">
+                  Historial de Ítems Vendidos Hoy (Carta)
+                </h3>
+                <span className="text-[11px] text-charcoal-700/60">
+                  {resumenDiario?.itemsVendidos?.reduce((sum, item) => sum + item.cantidad, 0) || 0} unidades totales
+                </span>
+              </div>
+
+              {!resumenDiario?.itemsVendidos || resumenDiario.itemsVendidos.length === 0 ? (
+                <div className="p-6 text-center text-xs text-charcoal-700/60">
+                  Aún no se registran ítems vendidos en el día de hoy.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-sand-50/70 border-b border-sand-200 text-charcoal-700/80 font-medium">
+                      <tr>
+                        <th className="px-4 py-2.5">Ítem de Carta</th>
+                        <th className="px-4 py-2.5">Categoría</th>
+                        <th className="px-4 py-2.5 text-center">Cantidad Vendida</th>
+                        <th className="px-4 py-2.5 text-right">Total Recaudado</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-sand-100">
+                      {resumenDiario.itemsVendidos.map((item) => (
+                        <tr key={item.platoId} className="hover:bg-sand-50/50">
+                          <td className="px-4 py-2.5 font-semibold text-charcoal-900">
+                            {item.nombre}
+                          </td>
+                          <td className="px-4 py-2.5 text-charcoal-700/80">
+                            {item.categoria}
+                          </td>
+                          <td className="px-4 py-2.5 text-center">
+                            <span className="inline-block rounded-full bg-sage-100 px-2.5 py-0.5 text-[11px] font-bold text-sage-800">
+                              {item.cantidad} uds.
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-bold text-charcoal-900">
+                            S/ {Number(item.recaudado).toFixed(2)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
           {/* Tabla de Comprobantes Emitidos */}
           <div className="rounded-xl border border-sand-200 bg-white shadow-xs overflow-hidden">
             <div className="flex items-center justify-between border-b border-sand-200 px-5 py-3.5">
@@ -908,8 +959,8 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
               </h2>
               <p className="text-[10px] text-charcoal-700/80">RUC: 20518934121</p>
               <p className="text-[10px] text-charcoal-700/80">Jr. Sucre 335A, Barranco - Lima</p>
-              <div className="mt-2 inline-block rounded border border-sand-300 bg-sand-50 px-2 py-0.5 text-[10px] font-bold">
-                {ticketParaVer.tipo} ELECTRÓNICA
+              <div className="mt-2 inline-block rounded border border-sage-300 bg-sage-50 px-2.5 py-0.5 text-[10px] font-bold text-sage-800">
+                {ticketParaVer.tipo} ELECTRÓNICA · PAGADO
               </div>
               <p className="mt-1 font-bold text-charcoal-900">
                 {ticketParaVer.serie}-{String(ticketParaVer.numeroCorrelativo).padStart(6, '0')}

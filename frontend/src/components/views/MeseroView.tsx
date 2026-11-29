@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Clock,
   Receipt,
+  Printer,
   X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -730,17 +731,11 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
           </div>
         </div>
       </div>
-      {/* Modal de Cuenta generada en Mesa (RF-09) */}
+      {/* Modal de Ticket Previo de Cuenta generada en Mesa (RF-09) */}
       {showCuentaModal && selectedMesa && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal-900/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-sand-200">
-            <div className="flex items-center justify-between pb-3 border-b border-sand-200">
-              <div className="flex items-center space-x-2">
-                <Receipt className="h-5 w-5 text-sage-700" />
-                <h3 className="text-base font-bold text-charcoal-900">
-                  Cuenta — Mesa #{selectedMesa.numero}
-                </h3>
-              </div>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-sand-200 font-mono text-xs">
+            <div className="flex justify-end">
               <button
                 onClick={() => setShowCuentaModal(false)}
                 className="rounded-lg p-1 text-charcoal-500 hover:bg-sand-100"
@@ -749,42 +744,64 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
               </button>
             </div>
 
-            <div className="mt-4 max-h-64 overflow-y-auto space-y-2.5 border-b border-sand-200 pb-4">
-              {pedidosMesaActual.map((p) => (
-                <div key={p.id} className="space-y-1">
-                  <p className="text-[11px] font-bold text-charcoal-500 uppercase">
-                    Comanda #{p.id}
-                  </p>
-                  {p.detalles?.map((det, idx) => (
-                    <div key={idx} className="flex justify-between text-xs text-charcoal-800">
-                      <span>
-                        {det.cantidad}x {det.plato?.nombre || 'Ítem'}
-                      </span>
-                      <span className="font-semibold">
-                        S/ {(det.cantidad * Number(det.precioUnitario)).toFixed(2)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ))}
+            <div className="text-center border-b border-dashed border-sand-300 pb-3">
+              <h3 className="font-bold text-sm tracking-tight text-charcoal-900">
+                LA BODEGA VERDE
+              </h3>
+              <p className="text-[10px] text-charcoal-700/70">Barranco, Lima</p>
+              <div className="mt-2 inline-block rounded border border-amberPastel-300 bg-amberPastel-50 px-2.5 py-0.5 text-[10px] font-bold text-amberPastel-900">
+                CUENTA DE CONSUMO (PREVIA)
+              </div>
+              <p className="mt-1 text-[10px] font-semibold text-charcoal-600">
+                NO VÁLIDO COMO COMPROBANTE DE PAGO
+              </p>
             </div>
 
-            <div className="mt-4 space-y-1.5 text-xs text-charcoal-700">
+            <div className="py-2.5 border-b border-dashed border-sand-300 space-y-1 text-[11px] text-charcoal-800">
               <div className="flex justify-between">
-                <span>Base Imponible (Subtotal):</span>
+                <span className="font-bold">Mesa: #{selectedMesa.numero}</span>
+                <span>{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+              <p>
+                Comanda(s): {pedidosMesaActual.map((p) => `#${p.id}`).join(', ')}
+              </p>
+            </div>
+
+            <div className="py-2.5 max-h-56 overflow-y-auto space-y-1.5 border-b border-dashed border-sand-300 text-[11px]">
+              {pedidosMesaActual.map((p) =>
+                p.detalles?.map((det, idx) => (
+                  <div key={`${p.id}-${idx}`} className="flex justify-between text-charcoal-800">
+                    <span className="pr-2">
+                      {det.cantidad}x {det.plato?.nombre || 'Ítem'}
+                    </span>
+                    <span className="font-semibold whitespace-nowrap">
+                      S/ {(det.cantidad * Number(det.precioUnitario)).toFixed(2)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="py-2.5 border-b border-dashed border-sand-300 space-y-1 text-[11px] text-charcoal-800">
+              <div className="flex justify-between">
+                <span>SUBTOTAL (BASE):</span>
                 <span>S/ {subtotalCuentaMesaActual.toFixed(2)}</span>
               </div>
               <div className="flex justify-between">
                 <span>I.G.V. (18%):</span>
                 <span>S/ {igvCuentaMesaActual.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between border-t border-sand-200 pt-2 text-base font-bold text-charcoal-900">
-                <span>Total Cuenta:</span>
-                <span className="text-sage-700">S/ {totalCuentaMesaActual.toFixed(2)}</span>
+              <div className="flex justify-between pt-1 text-sm font-bold text-charcoal-900">
+                <span>TOTAL A PAGAR:</span>
+                <span className="text-sage-800">S/ {totalCuentaMesaActual.toFixed(2)}</span>
               </div>
             </div>
 
-            <div className="mt-5 flex space-x-2">
+            <p className="mt-3 text-center text-[10px] text-charcoal-600 font-sans leading-relaxed">
+              Presente su número de mesa (#{selectedMesa.numero}) en Caja para realizar el pago y recibir su Boleta o Factura electrónica.
+            </p>
+
+            <div className="mt-4 flex flex-col space-y-2 font-sans">
               <button
                 onClick={async () => {
                   if (!onGenerarCuenta) {
@@ -800,16 +817,28 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
                   }
                 }}
                 disabled={isGenerandoCuenta}
-                className="flex-1 rounded-xl bg-sage-600 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-sage-700 disabled:opacity-50 btn-action"
+                className="w-full rounded-xl bg-sage-600 py-2.5 text-xs font-semibold text-white hover:bg-sage-700 disabled:opacity-50 btn-action"
               >
-                {isGenerandoCuenta ? 'Enviando a Caja...' : 'Enviar Cuenta a Caja'}
+                {isGenerandoCuenta ? 'Enviando a Caja...' : 'Confirmar y Enviar Cuenta a Caja'}
               </button>
-              <button
-                onClick={() => setShowCuentaModal(false)}
-                className="rounded-xl border border-sand-300 px-4 py-2.5 text-xs sm:text-sm font-medium text-charcoal-700 hover:bg-sand-50"
-              >
-                Cerrar
-              </button>
+
+              <div className="flex space-x-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="flex-1 flex items-center justify-center space-x-1 rounded-xl border border-sand-300 bg-sand-50 py-2 text-xs font-medium text-charcoal-800 hover:bg-sand-100"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Imprimir Cuenta</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCuentaModal(false)}
+                  className="flex-1 rounded-xl border border-sand-300 py-2 text-xs font-medium text-charcoal-700 hover:bg-sand-50"
+                >
+                  Cerrar
+                </button>
+              </div>
             </div>
           </div>
         </div>

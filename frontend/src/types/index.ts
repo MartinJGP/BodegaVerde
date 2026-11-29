@@ -137,6 +137,14 @@ export interface Comprobante {
   pagos: Pago[];
 }
 
+export interface ItemVendidoResumen {
+  platoId: number;
+  nombre: string;
+  categoria: string;
+  cantidad: number;
+  recaudado: number;
+}
+
 export interface ResumenCajaDiario {
   fecha: string;
   totalComprobantes: number;
@@ -144,5 +152,6 @@ export interface ResumenCajaDiario {
   totalFacturas: number;
   totalRecaudado: number;
   desgloseMetodos: Record<string, number>;
+  itemsVendidos?: ItemVendidoResumen[];
 }
 
