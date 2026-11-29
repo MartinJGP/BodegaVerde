@@ -14,6 +14,7 @@ import {
   Clock,
   Receipt,
   Printer,
+  Search,
   X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -50,6 +51,10 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
 }) => {
   const [selectedMesaId, setSelectedMesaId] = useState<number>(mesas[0]?.id || 1);
   const [selectedCategoriaId, setSelectedCategoriaId] = useState<number | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [disponibilidadFiltro, setDisponibilidadFiltro] = useState<
+    'todos' | 'disponibles' | 'agotados'
+  >('todos');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deliveringId, setDeliveringId] = useState<number | null>(null);
@@ -83,10 +88,19 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
     selectedMesa?.estado === 'EN_PAGO' ||
     pedidosMesaActual.length > 0;
 
-  // Filtrado de platos por categoría
-  const filteredPlatos = selectedCategoriaId
-    ? platos.filter((p) => p.categoriaId === selectedCategoriaId)
-    : platos;
+  // Filtrado de carta por categoría, disponibilidad y búsqueda
+  const filteredPlatos = platos.filter((p) => {
+    if (selectedCategoriaId && p.categoriaId !== selectedCategoriaId) return false;
+    if (disponibilidadFiltro === 'disponibles' && !p.activo) return false;
+    if (disponibilidadFiltro === 'agotados' && p.activo) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const matchName = p.nombre.toLowerCase().includes(q);
+      const matchDesc = p.descripcion?.toLowerCase().includes(q);
+      if (!matchName && !matchDesc) return false;
+    }
+    return true;
+  });
 
   // Agregar plato al carrito
   const addToCart = (plato: Plato) => {
@@ -376,6 +390,53 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Catálogo de Carta (8 cols) */}
         <div className="lg:col-span-7 xl:col-span-8">
+          {/* Barra de búsqueda y filtro de disponibilidad */}
+          <div className="mb-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-charcoal-500" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar ítem en la carta..."
+                className="w-full rounded-xl border border-sand-200 bg-white py-2.5 pl-10 pr-9 text-xs sm:text-sm text-charcoal-900 placeholder:text-charcoal-400 focus:border-sage-500 focus:outline-none shadow-2xs"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-charcoal-400 hover:text-charcoal-700"
+                  aria-label="Limpiar búsqueda"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center rounded-xl bg-sand-100 p-1 border border-sand-200/80 text-xs sm:text-sm font-semibold">
+              {(
+                [
+                  { id: 'todos', label: 'Todos' },
+                  { id: 'disponibles', label: 'Disponibles' },
+                  { id: 'agotados', label: 'Agotados' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setDisponibilidadFiltro(opt.id)}
+                  className={`rounded-lg px-3 py-1.5 transition-all whitespace-nowrap ${
+                    disponibilidadFiltro === opt.id
+                      ? 'bg-white text-sage-800 shadow-2xs'
+                      : 'text-charcoal-600 hover:text-charcoal-900'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Categorías */}
           <div className="flex items-center space-x-2.5 overflow-x-auto pb-3 mb-4">
             <button
@@ -403,59 +464,78 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
             ))}
           </div>
 
-          {/* Grid de Platos */}
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            {filteredPlatos.map((plato) => {
-              const precioNum = Number(plato.precio).toFixed(2);
-              const isAvailable = plato.activo;
+          {/* Grid de Carta */}
+          {filteredPlatos.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-sand-300 bg-white/70 p-10 text-center">
+              <p className="text-sm font-semibold text-charcoal-800">
+                No se encontraron ítems en la carta
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setDisponibilidadFiltro('todos');
+                  setSelectedCategoriaId(null);
+                }}
+                className="mt-3 rounded-lg bg-sage-50 px-3.5 py-1.5 text-xs font-semibold text-sage-700 border border-sage-200 hover:bg-sage-100"
+              >
+                Limpiar filtros
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {filteredPlatos.map((plato) => {
+                const precioNum = Number(plato.precio).toFixed(2);
+                const isAvailable = plato.activo;
 
-              return (
-                <div
-                  key={plato.id}
-                  className={`flex flex-col justify-between rounded-2xl border p-4 sm:p-5 bg-white transition-all shadow-2xs ${
-                    isAvailable
-                      ? 'border-sand-200 hover:border-sand-300'
-                      : 'border-sand-200/50 bg-sand-50/60 opacity-60'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-start justify-between">
-                      <h3 className="text-sm sm:text-base font-bold text-charcoal-900">
-                        {plato.nombre}
-                      </h3>
-                      <span className="text-sm sm:text-base font-bold text-sage-700">
-                        S/ {precioNum}
-                      </span>
+                return (
+                  <div
+                    key={plato.id}
+                    className={`flex flex-col justify-between rounded-2xl border p-4 sm:p-5 bg-white transition-all shadow-2xs ${
+                      isAvailable
+                        ? 'border-sand-200 hover:border-sand-300'
+                        : 'border-sand-200/50 bg-sand-50/60 opacity-60'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-start justify-between">
+                        <h3 className="text-sm sm:text-base font-bold text-charcoal-900">
+                          {plato.nombre}
+                        </h3>
+                        <span className="text-sm sm:text-base font-bold text-sage-700">
+                          S/ {precioNum}
+                        </span>
+                      </div>
+                      {plato.descripcion && (
+                        <p className="mt-1.5 text-xs text-charcoal-600 leading-relaxed line-clamp-2">
+                          {plato.descripcion}
+                        </p>
+                      )}
                     </div>
-                    {plato.descripcion && (
-                      <p className="mt-1.5 text-xs text-charcoal-600 leading-relaxed line-clamp-2">
-                        {plato.descripcion}
-                      </p>
-                    )}
-                  </div>
 
-                  <div className="mt-4 flex items-center justify-between pt-2.5 border-t border-sand-100">
-                    <span className="text-xs font-medium text-charcoal-600/70">
-                      {plato.categoria?.nombre || 'Carta General'}
-                    </span>
-                    {isAvailable ? (
-                      <button
-                        onClick={() => addToCart(plato)}
-                        className="flex items-center space-x-1.5 rounded-lg bg-sage-50 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-sage-700 hover:bg-sage-100 border border-sage-200 btn-action transition-all"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>Agregar</span>
-                      </button>
-                    ) : (
-                      <span className="rounded-lg bg-terracotta-50 px-2.5 py-1 text-xs font-semibold text-terracotta-600">
-                        Agotado
+                    <div className="mt-4 flex items-center justify-between pt-2.5 border-t border-sand-100">
+                      <span className="text-xs font-medium text-charcoal-600/70">
+                        {plato.categoria?.nombre || 'Carta General'}
                       </span>
-                    )}
+                      {isAvailable ? (
+                        <button
+                          onClick={() => addToCart(plato)}
+                          className="flex items-center space-x-1.5 rounded-lg bg-sage-50 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-sage-700 hover:bg-sage-100 border border-sage-200 btn-action transition-all"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Agregar</span>
+                        </button>
+                      ) : (
+                        <span className="rounded-lg bg-terracotta-50 px-2.5 py-1 text-xs font-semibold text-terracotta-600">
+                          Agotado
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* 3. Panel Lateral: Estado de Mesa, Cocinando, Listo y Comanda Activa (4 cols) */}
