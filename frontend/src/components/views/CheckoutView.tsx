@@ -50,6 +50,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
   const [loadingData, setLoadingData] = useState(false);
 
   const [showCobroModal, setShowCobroModal] = useState(false);
+  const [showVerCuentaModal, setShowVerCuentaModal] = useState(false);
   const [tipoComprobante, setTipoComprobante] = useState<TipoComprobante>('BOLETA');
   const [clienteNombre, setClienteNombre] = useState('');
   const [clienteDocumento, setClienteDocumento] = useState('');
@@ -340,6 +341,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedMesa(mesa);
+                                setShowVerCuentaModal(true);
                               }}
                               className="flex-1 rounded-md border border-sand-300 bg-white py-1.5 text-center text-xs font-medium text-charcoal-800 hover:bg-sand-50"
                             >
@@ -684,6 +686,116 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                 </table>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {showVerCuentaModal && selectedMesa && pedidoActivoMesa && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal-900/40 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-sand-200 font-mono text-xs">
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowVerCuentaModal(false)}
+                className="rounded-lg p-1 text-charcoal-500 hover:bg-sand-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="text-center border-b border-dashed border-sand-300 pb-3">
+              <h3 className="font-bold text-sm tracking-tight text-charcoal-900">
+                LA BODEGA VERDE
+              </h3>
+              <p className="text-[10px] text-charcoal-700/70">Barranco, Lima</p>
+              <div className="mt-2 inline-block rounded border border-amberPastel-300 bg-amberPastel-50 px-2.5 py-0.5 text-[10px] font-bold text-amberPastel-900">
+                CUENTA · PENDIENTE DE COBRO
+              </div>
+              <p className="mt-1 text-[10px] font-semibold text-charcoal-600">
+                NO VÁLIDO COMO COMPROBANTE DE PAGO
+              </p>
+            </div>
+
+            <div className="py-2.5 border-b border-dashed border-sand-300 space-y-1 text-[11px] text-charcoal-800">
+              <div className="flex justify-between">
+                <span className="font-bold">Mesa: #{selectedMesa.numero}</span>
+                <span>
+                  {new Date(pedidoActivoMesa.fechaCreacion).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+              </div>
+              <p>Comanda #{pedidoActivoMesa.id}</p>
+              <p>Atendido por: {pedidoActivoMesa.usuario?.nombre || 'Mesero'}</p>
+            </div>
+
+            <div className="py-2.5 max-h-56 overflow-y-auto space-y-1.5 border-b border-dashed border-sand-300 text-[11px]">
+              {pedidoActivoMesa.detalles?.map((det, idx) => (
+                <div key={idx} className="flex justify-between text-charcoal-800">
+                  <div className="pr-2">
+                    <span>
+                      {det.cantidad}x {det.plato?.nombre || 'Ítem'}
+                    </span>
+                    {det.notasPersonalizadas && (
+                      <p className="text-[10px] text-charcoal-500 italic">
+                        Nota: {det.notasPersonalizadas}
+                      </p>
+                    )}
+                  </div>
+                  <span className="font-semibold whitespace-nowrap">
+                    S/ {(det.cantidad * Number(det.precioUnitario)).toFixed(2)}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="py-2.5 border-b border-dashed border-sand-300 space-y-1 text-[11px] text-charcoal-800">
+              <div className="flex justify-between">
+                <span>SUBTOTAL (BASE):</span>
+                <span>S/ {calculosPrecuenta.subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>I.G.V. (18%):</span>
+                <span>S/ {calculosPrecuenta.igv.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between pt-1 text-sm font-bold text-charcoal-900">
+                <span>TOTAL A PAGAR:</span>
+                <span className="text-sage-800">S/ {calculosPrecuenta.total.toFixed(2)}</span>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-col space-y-2 font-sans">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowVerCuentaModal(false);
+                  handleIniciarCobro(selectedMesa);
+                }}
+                className="w-full flex items-center justify-center space-x-2 rounded-xl bg-sage-700 py-2.5 text-xs font-semibold text-white hover:bg-sage-800"
+              >
+                <CreditCard className="h-4 w-4" />
+                <span>Cobrar Cuenta (S/ {calculosPrecuenta.total.toFixed(2)})</span>
+              </button>
+
+              <div className="flex space-x-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="flex-1 flex items-center justify-center space-x-1 rounded-xl border border-sand-300 bg-sand-50 py-2 text-xs font-medium text-charcoal-800 hover:bg-sand-100"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Imprimir</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowVerCuentaModal(false)}
+                  className="flex-1 rounded-xl border border-sand-300 py-2 text-xs font-medium text-charcoal-700 hover:bg-sand-50"
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
