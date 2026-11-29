@@ -212,15 +212,8 @@ export default function Home() {
   // Cantidad de pedidos listos esperando ser servidos
   const pedidosListosCount = pedidos.filter((p) => p.estado === 'LISTO').length;
 
-  // Cantidad de cuentas activas por cobrar
-  const cuentasPendientesCount = mesas.filter(
-    (m) =>
-      m.estado === 'OCUPADA' ||
-      m.estado === 'EN_PAGO' ||
-      pedidos.some(
-        (p) => p.mesaId === m.id && p.estado !== 'PAGADO' && p.estado !== 'CANCELADO'
-      )
-  ).length;
+  // Cantidad de cuentas enviadas a caja (estado EN_PAGO)
+  const cuentasPendientesCount = mesas.filter((m) => m.estado === 'EN_PAGO').length;
 
   return (
     <div className="min-h-screen bg-sand-50 flex flex-col">

@@ -98,20 +98,25 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
         pedidosActivos: pedidosMesa,
         totalPendiente,
       };
-    }).filter((m) => m.pedidosActivos.length > 0 || m.estado === 'OCUPADA' || m.estado === 'EN_PAGO');
+    }).filter((m) => m.estado === 'EN_PAGO');
   }, [mesas, pedidos]);
 
-  const pedidoActivoMesa = useMemo(() => {
+  const mesaSeleccionadaActual = useMemo(() => {
     if (!selectedMesa) return null;
+    return mesasConCuentaActiva.find((m) => m.id === selectedMesa.id) || null;
+  }, [selectedMesa, mesasConCuentaActiva]);
+
+  const pedidoActivoMesa = useMemo(() => {
+    if (!mesaSeleccionadaActual) return null;
     return (
       pedidos.find(
         (p) =>
-          p.mesaId === selectedMesa.id &&
+          p.mesaId === mesaSeleccionadaActual.id &&
           p.estado !== 'PAGADO' &&
           p.estado !== 'CANCELADO'
       ) || null
     );
-  }, [selectedMesa, pedidos]);
+  }, [mesaSeleccionadaActual, pedidos]);
 
   // calculo de base imponible e igv 18%
   const calculosPrecuenta = useMemo(() => {
@@ -387,9 +392,9 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                     Cuenta
                   </h3>
                 </div>
-                {selectedMesa && (
+                {mesaSeleccionadaActual && (
                   <span className="rounded-md bg-sand-100 px-2 py-0.5 text-xs font-bold text-charcoal-800">
-                    Mesa #{selectedMesa.numero}
+                    Mesa #{mesaSeleccionadaActual.numero}
                   </span>
                 )}
               </div>
