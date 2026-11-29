@@ -13,7 +13,7 @@ import { JwtAuthGuard } from './jwt-auth.guard.js';
     PassportModule,
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'super-secreto-bodega',
-      signOptions: { expiresIn: '12h' }
+      signOptions: { expiresIn: '1d' }
     })
   ],
   controllers: [AuthController],

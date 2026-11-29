@@ -1,23 +1,21 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Check } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Rol } from '@/types';
 
 interface LoginModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onLoginSuccess: (user: { nombre: string; rol: Rol }) => void;
+  onLoginSuccess: (payload: {
+    access_token: string;
+    usuario: { id: number; nombre: string; rol: Rol };
+  }) => void;
 }
 
-export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess }) => {
+export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,14 +23,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
     setError(null);
 
     try {
-      const res = await api.login(email, password);
+      const res = await api.login(email.trim(), password);
       onLoginSuccess({
-        nombre: res.usuario.nombre,
-        rol: res.usuario.rol as Rol,
+        access_token: res.access_token,
+        usuario: {
+          id: res.usuario.id,
+          nombre: res.usuario.nombre,
+          rol: res.usuario.rol as Rol,
+        },
       });
-      onClose();
     } catch (err: any) {
-      setError(err.message || 'Error al autenticar credenciales');
+      setError(err.message || 'Credenciales inválidas');
     } finally {
       setLoading(false);
     }
@@ -47,10 +48,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
     try {
       const res = await api.login(userEmail, 'password123');
       onLoginSuccess({
-        nombre: res.usuario.nombre,
-        rol: res.usuario.rol as Rol,
+        access_token: res.access_token,
+        usuario: {
+          id: res.usuario.id,
+          nombre: res.usuario.nombre,
+          rol: res.usuario.rol as Rol,
+        },
       });
-      onClose();
     } catch (err: any) {
       setError(err.message || 'Error al autenticar');
     } finally {
@@ -59,27 +63,26 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal-900/30 backdrop-blur-xs p-4">
-      <div className="w-full max-w-sm rounded-xl border border-sand-200 bg-white p-6 shadow-lg animate-feedback">
-        <div className="flex items-center justify-between pb-3 border-b border-sand-100">
-          <h2 className="text-sm font-semibold text-charcoal-900">Control de Acceso</h2>
-          <button
-            onClick={onClose}
-            className="rounded-md p-1 text-charcoal-700/60 hover:text-charcoal-900 btn-action"
-          >
-            <X className="h-4 w-4" />
-          </button>
+    <div className="min-h-screen bg-sand-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm rounded-2xl border border-sand-200 bg-white p-7 shadow-sm animate-feedback">
+        <div className="text-center pb-4 border-b border-sand-100">
+          <h1 className="text-xl font-bold tracking-tight text-charcoal-900">
+            La Bodega Verde
+          </h1>
+          <p className="text-xs font-medium text-charcoal-500 mt-0.5">
+            Barranco, Lima · Inicio de Sesión
+          </p>
         </div>
 
         {error && (
-          <div className="mt-3 rounded-lg bg-terracotta-50 p-2.5 text-xs text-terracotta-600 border border-terracotta-100">
+          <div className="mt-4 rounded-xl bg-terracotta-50 p-3 text-xs font-medium text-terracotta-700 border border-terracotta-100">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
           <div>
-            <label className="block text-xs font-medium text-charcoal-700 mb-1">
+            <label className="block text-xs font-semibold text-charcoal-700 mb-1">
               Correo Electrónico
             </label>
             <input
@@ -88,12 +91,12 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="usuario@bodegaverde.pe"
-              className="w-full rounded-lg border border-sand-200 px-3 py-2 text-xs text-charcoal-900 placeholder:text-sand-300 focus:border-sage-500 focus:outline-none"
+              className="w-full rounded-xl border border-sand-200 px-3.5 py-2.5 text-xs sm:text-sm text-charcoal-900 placeholder:text-charcoal-400 focus:border-sage-500 focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-charcoal-700 mb-1">
+            <label className="block text-xs font-semibold text-charcoal-700 mb-1">
               Contraseña
             </label>
             <input
@@ -102,40 +105,54 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-lg border border-sand-200 px-3 py-2 text-xs text-charcoal-900 placeholder:text-sand-300 focus:border-sage-500 focus:outline-none"
+              className="w-full rounded-xl border border-sand-200 px-3.5 py-2.5 text-xs sm:text-sm text-charcoal-900 placeholder:text-charcoal-400 focus:border-sage-500 focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-sage-500 py-2 text-xs font-medium text-white hover:bg-sage-600 disabled:opacity-50 btn-action"
+            className="w-full rounded-xl bg-sage-600 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-sage-700 disabled:opacity-50 btn-action shadow-xs transition-all"
           >
-            {loading ? 'Validando...' : 'Iniciar Sesión'}
+            {loading ? 'Validando acceso...' : 'Iniciar Sesión'}
           </button>
         </form>
 
-        {/* Acceso Rápido para Demostración */}
-        <div className="mt-5 pt-4 border-t border-sand-100">
-          <p className="text-[11px] font-medium text-charcoal-700/70 mb-2">
-            Acceso Rápido (Demostración):
+        {/* Acceso Rápido por Rol */}
+        <div className="mt-6 pt-4 border-t border-sand-100">
+          <p className="text-[11px] font-semibold text-charcoal-500 mb-2.5 text-center">
+            Cuentas por Rol (Sesión 24h):
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleQuickLogin('admin@bodegaverde.pe')}
+              className="rounded-xl border border-sage-200 bg-sage-50 py-2 text-xs font-semibold text-sage-800 hover:bg-sage-100 btn-action transition-all"
+            >
+              Admin (Todo)
+            </button>
+            <button
+              type="button"
+              disabled={loading}
               onClick={() => handleQuickLogin('mesero@bodegaverde.pe')}
-              className="rounded-md border border-sand-200 bg-sand-50 py-1.5 text-[11px] font-medium text-charcoal-800 hover:bg-sand-100 btn-action"
+              className="rounded-xl border border-sand-200 bg-sand-50 py-2 text-xs font-medium text-charcoal-800 hover:bg-sand-100 btn-action transition-all"
             >
               Mesero
             </button>
             <button
+              type="button"
+              disabled={loading}
               onClick={() => handleQuickLogin('cocina@bodegaverde.pe')}
-              className="rounded-md border border-sand-200 bg-sand-50 py-1.5 text-[11px] font-medium text-charcoal-800 hover:bg-sand-100 btn-action"
+              className="rounded-xl border border-sand-200 bg-sand-50 py-2 text-xs font-medium text-charcoal-800 hover:bg-sand-100 btn-action transition-all"
             >
               Cocina
             </button>
             <button
+              type="button"
+              disabled={loading}
               onClick={() => handleQuickLogin('caja@bodegaverde.pe')}
-              className="rounded-md border border-sand-200 bg-sand-50 py-1.5 text-[11px] font-medium text-charcoal-800 hover:bg-sand-100 btn-action"
+              className="rounded-xl border border-sand-200 bg-sand-50 py-2 text-xs font-medium text-charcoal-800 hover:bg-sand-100 btn-action transition-all"
             >
               Caja
             </button>

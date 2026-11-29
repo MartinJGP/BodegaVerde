@@ -26,6 +26,7 @@ interface MeseroViewProps {
   categorias: Categoria[];
   platos: Plato[];
   pedidos?: Pedido[];
+  currentUserId?: number;
   onOrderCreated: (pedido: any) => void;
   onUpdatePedidoEstado?: (pedidoId: number, estado: EstadoPedido) => Promise<void>;
   onGenerarCuenta?: (mesaId: number) => Promise<void>;
@@ -44,6 +45,7 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
   categorias,
   platos,
   pedidos = [],
+  currentUserId,
   onOrderCreated,
   onUpdatePedidoEstado,
   onGenerarCuenta,
@@ -203,6 +205,7 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
     try {
       const payload = {
         mesaId: selectedMesaId,
+        usuarioId: currentUserId,
         total: parseFloat(total.toFixed(2)),
         detalles: cart.map((item) => ({
           platoId: item.plato.id,

@@ -33,6 +33,7 @@ import { soundManager } from '@/lib/audio';
 interface CheckoutViewProps {
   mesas: Mesa[];
   pedidos: Pedido[];
+  currentUserId?: number;
   onCobroCompletado: () => void;
   showToast: (msg: string, type?: 'success' | 'alert' | 'error') => void;
 }
@@ -40,6 +41,7 @@ interface CheckoutViewProps {
 export const CheckoutView: React.FC<CheckoutViewProps> = ({
   mesas,
   pedidos,
+  currentUserId,
   onCobroCompletado,
   showToast,
 }) => {
@@ -195,6 +197,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
     try {
       const res = await api.emitirComprobante({
         pedidoId: pedidoActivoMesa.id,
+        cajeroId: currentUserId,
         tipo: tipoComprobante,
         clienteNombre: clienteNombre.trim() || (tipoComprobante === 'FACTURA' ? 'Empresa Cliente' : 'Clientes Varios'),
         clienteDocumento: clienteDocumento.trim() || undefined,

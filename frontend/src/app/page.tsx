@@ -19,13 +19,25 @@ import {
   EstadoPedido,
 } from '@/types';
 
+const SESSION_KEY = 'bodega_verde_session';
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+interface SessionUser {
+  id: number;
+  nombre: string;
+  rol: Rol;
+}
+
+function getDefaultTabForRol(rol: Rol): 'mesero' | 'cocina' | 'caja' {
+  if (rol === 'COCINERO') return 'cocina';
+  if (rol === 'CAJERO') return 'caja';
+  return 'mesero';
+}
+
 export default function Home() {
   const [currentTab, setCurrentTab] = useState<'mesero' | 'cocina' | 'caja'>('mesero');
-  const [currentUser, setCurrentUser] = useState<{ nombre: string; rol: Rol } | null>({
-    nombre: 'Carlos Mesero',
-    rol: 'MESERO',
-  });
-  const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
 
   const [mesas, setMesas] = useState<Mesa[]>([]);
@@ -209,20 +221,88 @@ export default function Home() {
     }
   };
 
+  // restaurar sesion de 1 dia si existe y no ha vencido
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(SESSION_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.expiresAt && Date.now() < parsed.expiresAt && parsed?.usuario) {
+          setCurrentUser(parsed.usuario);
+          setCurrentTab(getDefaultTabForRol(parsed.usuario.rol));
+        } else {
+          window.localStorage.removeItem(SESSION_KEY);
+        }
+      }
+    } catch {
+      window.localStorage.removeItem(SESSION_KEY);
+    } finally {
+      setAuthChecked(true);
+    }
+  }, []);
+
+  const handleLoginSuccess = (payload: {
+    access_token: string;
+    usuario: SessionUser;
+  }) => {
+    const sessionData = {
+      access_token: payload.access_token,
+      usuario: payload.usuario,
+      expiresAt: Date.now() + ONE_DAY_MS,
+    };
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(sessionData));
+    setCurrentUser(payload.usuario);
+    setCurrentTab(getDefaultTabForRol(payload.usuario.rol));
+    showToast(`Bienvenido, ${payload.usuario.nombre}`, 'success');
+  };
+
+  const handleLogout = () => {
+    window.localStorage.removeItem(SESSION_KEY);
+    setCurrentUser(null);
+    showToast('Sesión cerrada', 'alert');
+  };
+
   // Cantidad de pedidos listos esperando ser servidos
   const pedidosListosCount = pedidos.filter((p) => p.estado === 'LISTO').length;
 
   // Cantidad de cuentas enviadas a caja (estado EN_PAGO)
   const cuentasPendientesCount = mesas.filter((m) => m.estado === 'EN_PAGO').length;
 
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-sand-50 flex items-center justify-center">
+        <span className="text-xs text-charcoal-500">Verificando sesión...</span>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <>
+        <LoginModal onLoginSuccess={handleLoginSuccess} />
+        {toast && (
+          <NotificationToast
+            message={toast.message}
+            type={toast.type}
+            onClose={() => setToast(null)}
+          />
+        )}
+      </>
+    );
+  }
+
+  const canMesero = currentUser.rol === 'ADMIN' || currentUser.rol === 'MESERO';
+  const canCocina = currentUser.rol === 'ADMIN' || currentUser.rol === 'COCINERO';
+  const canCaja = currentUser.rol === 'ADMIN' || currentUser.rol === 'CAJERO';
+
   return (
     <div className="min-h-screen bg-sand-50 flex flex-col">
-      {/* Barra Superior con selector de Mesero, Cocina y Caja */}
+      {/* Barra Superior con selector según rol */}
       <Header
         currentTab={currentTab}
         onSelectTab={setCurrentTab}
         currentUser={currentUser}
-        onOpenLogin={() => setIsLoginOpen(true)}
+        onLogout={handleLogout}
         isConnected={isConnected}
         pedidosListosCount={pedidosListosCount}
         cuentasPendientesCount={cuentasPendientesCount}
@@ -239,12 +319,13 @@ export default function Home() {
           </div>
         ) : (
           <>
-            {currentTab === 'mesero' && (
+            {currentTab === 'mesero' && canMesero && (
               <MeseroView
                 mesas={mesas}
                 categorias={categorias}
                 platos={platos}
                 pedidos={pedidos}
+                currentUserId={currentUser.id}
                 onOrderCreated={handleOrderCreated}
                 onUpdatePedidoEstado={handleUpdatePedidoEstado}
                 onGenerarCuenta={handleGenerarCuenta}
@@ -253,7 +334,7 @@ export default function Home() {
               />
             )}
 
-            {currentTab === 'cocina' && (
+            {currentTab === 'cocina' && canCocina && (
               <CocinaView
                 initialPedidos={pedidos}
                 platos={platos}
@@ -266,10 +347,11 @@ export default function Home() {
               />
             )}
 
-            {currentTab === 'caja' && (
+            {currentTab === 'caja' && canCaja && (
               <CheckoutView
                 mesas={mesas}
                 pedidos={pedidos}
+                currentUserId={currentUser.id}
                 onCobroCompletado={loadInitialData}
                 showToast={showToast}
               />
@@ -277,19 +359,6 @@ export default function Home() {
           </>
         )}
       </main>
-
-      {/* Modal de Inicio de Sesión */}
-      <LoginModal
-        isOpen={isLoginOpen}
-        onClose={() => setIsLoginOpen(false)}
-        onLoginSuccess={(user) => {
-          setCurrentUser(user);
-          if (user.rol === 'COCINERO') setCurrentTab('cocina');
-          else if (user.rol === 'CAJERO') setCurrentTab('caja');
-          else if (user.rol === 'MESERO') setCurrentTab('mesero');
-          showToast(`Sesión iniciada como ${user.nombre}`, 'success');
-        }}
-      />
 
       {/* Notificación Toast Sutil para Acciones */}
       {toast && (

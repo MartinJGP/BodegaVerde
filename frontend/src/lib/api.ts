@@ -15,11 +15,29 @@ import {
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
+function getAuthToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem('bodega_verde_session');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.expiresAt || Date.now() > parsed.expiresAt) {
+      window.localStorage.removeItem('bodega_verde_session');
+      return null;
+    }
+    return parsed.access_token || null;
+  } catch {
+    return null;
+  }
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`;
-  const headers = {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(options.headers || {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...((options.headers as Record<string, string>) || {}),
   };
 
   try {
@@ -44,7 +62,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 export const api = {
   // Auth
   login: (email: string, pass: string) =>
-    request<{ access_token: string; usuario: { nombre: string; rol: string } }>('/auth/login', {
+    request<{ access_token: string; usuario: { id: number; nombre: string; rol: string } }>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password: pass }),
     }),
