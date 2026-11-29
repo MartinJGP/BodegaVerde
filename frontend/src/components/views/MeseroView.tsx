@@ -15,6 +15,7 @@ import {
   Receipt,
   Printer,
   Search,
+  AlertTriangle,
   X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -60,6 +61,8 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
   const [deliveringId, setDeliveringId] = useState<number | null>(null);
   const [isDesocupando, setIsDesocupando] = useState(false);
   const [showCuentaModal, setShowCuentaModal] = useState(false);
+  const [showExcepcionModal, setShowExcepcionModal] = useState(false);
+  const [motivoExcepcion, setMotivoExcepcion] = useState('Cliente canceló pedido');
   const [isGenerandoCuenta, setIsGenerandoCuenta] = useState(false);
 
   const selectedMesa = mesas.find((m) => m.id === selectedMesaId);
@@ -564,24 +567,27 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
             </div>
 
             {isMesaActualOcupada && (
-              <div className="mt-3.5 pt-3 border-t border-sand-100 flex flex-wrap gap-2">
+              <div className="mt-3.5 pt-3 border-t border-sand-100 space-y-2.5">
                 {pedidosMesaActual.length > 0 && (
                   <button
                     onClick={() => setShowCuentaModal(true)}
-                    className="flex-1 flex items-center justify-center space-x-1.5 rounded-xl bg-sage-600 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-sage-700 btn-action shadow-xs transition-all"
+                    className="w-full flex items-center justify-center space-x-1.5 rounded-xl bg-sage-600 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-sage-700 btn-action shadow-xs transition-all"
                   >
                     <Receipt className="h-4 w-4" />
                     <span>Generar Cuenta (S/ {totalCuentaMesaActual.toFixed(2)})</span>
                   </button>
                 )}
-                <button
-                  onClick={handleDesocuparMesaClick}
-                  disabled={isDesocupando}
-                  className="flex items-center justify-center space-x-1.5 rounded-xl border border-sand-300 bg-sand-50 px-3.5 py-2 text-xs font-semibold text-charcoal-700 hover:bg-sand-100 disabled:opacity-50 btn-action transition-all"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-sage-600" />
-                  <span>{isDesocupando ? 'Liberando...' : 'Desocupar'}</span>
-                </button>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowExcepcionModal(true)}
+                    className="inline-flex items-center space-x-1 text-[11px] font-medium text-charcoal-500 hover:text-terracotta-600 transition-colors"
+                  >
+                    <AlertTriangle className="h-3 w-3" />
+                    <span>Liberar por excepción</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -919,6 +925,80 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
                   Cerrar
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal de Liberación Excepcional de Mesa */}
+      {showExcepcionModal && selectedMesa && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal-900/40 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-sand-200">
+            <div className="flex items-center justify-between pb-3 border-b border-sand-200">
+              <div className="flex items-center space-x-2 text-terracotta-700">
+                <AlertTriangle className="h-4 w-4" />
+                <h3 className="text-sm font-bold text-charcoal-900">
+                  Liberar Mesa #{selectedMesa.numero} por Excepción
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExcepcionModal(false)}
+                className="rounded-lg p-1 text-charcoal-500 hover:bg-sand-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs text-charcoal-600 leading-relaxed">
+              Esta acción anula las comandas activas no pagadas de la mesa y la devuelve a estado{' '}
+              <span className="font-semibold text-charcoal-800">Libre</span>. Úsalo solo ante cancelaciones, retiro sin pago o incidencias de estado.
+            </p>
+
+            <div className="mt-4 space-y-2">
+              <label className="block text-[11px] font-semibold text-charcoal-700">
+                Motivo de excepción:
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'Cliente canceló pedido',
+                  'Incidencia / retiro sin pago',
+                  'Corrección de estado',
+                ].map((mot) => (
+                  <button
+                    key={mot}
+                    type="button"
+                    onClick={() => setMotivoExcepcion(mot)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-medium border transition-all ${
+                      motivoExcepcion === mot
+                        ? 'border-terracotta-400 bg-terracotta-50 text-terracotta-700 font-semibold'
+                        : 'border-sand-200 bg-sand-50 text-charcoal-700 hover:bg-sand-100'
+                    }`}
+                  >
+                    {mot}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-5 flex space-x-2">
+              <button
+                type="button"
+                disabled={isDesocupando}
+                onClick={async () => {
+                  await handleDesocuparMesaClick();
+                  setShowExcepcionModal(false);
+                }}
+                className="flex-1 rounded-xl bg-terracotta-600 py-2 text-xs font-semibold text-white hover:bg-terracotta-700 disabled:opacity-50 transition-colors"
+              >
+                {isDesocupando ? 'Liberando...' : 'Confirmar Liberación'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowExcepcionModal(false)}
+                className="flex-1 rounded-xl border border-sand-300 py-2 text-xs font-medium text-charcoal-700 hover:bg-sand-50"
+              >
+                Cancelar
+              </button>
             </div>
           </div>
         </div>
