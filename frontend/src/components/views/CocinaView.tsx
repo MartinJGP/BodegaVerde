@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Pedido, EstadoPedido, Plato } from '@/types';
-import { Clock, CheckCircle2, Play, Check, SlidersHorizontal, X } from 'lucide-react';
+import { Clock, CheckCircle2, Play, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 
@@ -205,14 +205,10 @@ export const CocinaView: React.FC<CocinaViewProps> = ({
                   )}
 
                   {isListo && (
-                    <button
-                      onClick={() => handleUpdateStatus(pedido.id, 'ENTREGADO')}
-                      disabled={loadingId === pedido.id}
-                      className="flex w-full items-center justify-center space-x-2 rounded-xl bg-sand-100 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-charcoal-800 hover:bg-sand-200 btn-action transition-all"
-                    >
-                      <Check className="h-4 w-4" />
-                      <span>Confirmar Despacho a Mesa</span>
-                    </button>
+                    <div className="flex w-full items-center justify-center space-x-2 rounded-xl border border-sage-200 bg-sage-50 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-sage-800">
+                      <Clock className="h-4 w-4 text-sage-600" />
+                      <span>Esperando confirmación del mesero</span>
+                    </div>
                   )}
                 </div>
               </div>

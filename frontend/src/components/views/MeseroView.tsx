@@ -832,8 +832,8 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
       {/* Modal de Ticket Previo de Cuenta generada en Mesa (RF-09) */}
       {showCuentaModal && selectedMesa && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal-900/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-sand-200 font-mono text-xs">
-            <div className="flex justify-end">
+          <div className="printable-ticket w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-sand-200 font-mono text-xs">
+            <div className="no-print print:hidden flex justify-end">
               <button
                 onClick={() => setShowCuentaModal(false)}
                 className="rounded-lg p-1 text-charcoal-500 hover:bg-sand-100"
@@ -865,7 +865,7 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
               </p>
             </div>
 
-            <div className="py-2.5 max-h-56 overflow-y-auto space-y-1.5 border-b border-dashed border-sand-300 text-[11px]">
+            <div className="py-2.5 max-h-56 print:max-h-none overflow-y-auto print:overflow-visible space-y-1.5 border-b border-dashed border-sand-300 text-[11px]">
               {pedidosMesaActual.map((p) =>
                 p.detalles?.map((det, idx) => (
                   <div key={`${p.id}-${idx}`} className="flex justify-between text-charcoal-800">
@@ -899,7 +899,7 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
               Presente su número de mesa (#{selectedMesa.numero}) en Caja para realizar el pago y recibir su Boleta o Factura electrónica.
             </p>
 
-            <div className="mt-4 flex flex-col space-y-2 font-sans">
+            <div className="no-print print:hidden mt-4 flex flex-col space-y-2 font-sans">
               <button
                 onClick={async () => {
                   if (!onGenerarCuenta) {

@@ -703,8 +703,8 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
 
       {showVerCuentaModal && selectedMesa && pedidoActivoMesa && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal-900/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-sand-200 font-mono text-xs">
-            <div className="flex justify-end">
+          <div className="printable-ticket w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-sand-200 font-mono text-xs">
+            <div className="no-print print:hidden flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowVerCuentaModal(false)}
@@ -741,7 +741,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
               <p>Atendido por: {pedidoActivoMesa.usuario?.nombre || 'Mesero'}</p>
             </div>
 
-            <div className="py-2.5 max-h-56 overflow-y-auto space-y-1.5 border-b border-dashed border-sand-300 text-[11px]">
+            <div className="py-2.5 max-h-56 print:max-h-none overflow-y-auto print:overflow-visible space-y-1.5 border-b border-dashed border-sand-300 text-[11px]">
               {pedidoActivoMesa.detalles?.map((det, idx) => (
                 <div key={idx} className="flex justify-between text-charcoal-800">
                   <div className="pr-2">
@@ -776,7 +776,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
               </div>
             </div>
 
-            <div className="mt-4 flex flex-col space-y-2 font-sans">
+            <div className="no-print print:hidden mt-4 flex flex-col space-y-2 font-sans">
               <button
                 type="button"
                 onClick={() => {
@@ -1075,7 +1075,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
 
       {ticketParaVer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal-900/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-sand-200 font-mono text-xs">
+          <div className="printable-ticket w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-sand-200 font-mono text-xs">
             <div className="text-center border-b border-dashed border-sand-300 pb-3">
               <h2 className="font-bold text-sm tracking-tight text-charcoal-900">
                 LA BODEGA VERDE
@@ -1146,7 +1146,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
               <p>Representación impresa de comprobante electrónico</p>
             </div>
 
-            <div className="mt-4 flex space-x-2">
+            <div className="no-print print:hidden mt-4 flex space-x-2">
               <button
                 onClick={() => window.print()}
                 className="flex-1 flex items-center justify-center space-x-1 rounded-lg border border-sand-300 bg-sand-50 py-1.5 text-xs font-medium text-charcoal-800 hover:bg-sand-100"

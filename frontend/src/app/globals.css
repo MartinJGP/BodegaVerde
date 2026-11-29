@@ -54,3 +54,38 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #C4C0B3;
 }
+
+/* Estilos limpios de impresión: solo muestra el ticket/boleta sin botones ni fondo */
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .printable-ticket,
+  .printable-ticket * {
+    visibility: visible;
+  }
+
+  .printable-ticket {
+    position: fixed;
+    left: 50%;
+    top: 16px;
+    transform: translateX(-50%);
+    width: 340px;
+    max-width: 100%;
+    border: 1px solid #d9d6cb !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+  }
+
+  .printable-ticket .no-print,
+  .printable-ticket .no-print * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
