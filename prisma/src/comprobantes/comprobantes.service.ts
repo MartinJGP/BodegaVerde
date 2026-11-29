@@ -214,6 +214,12 @@ export class ComprobantesService {
         include: {
           pagos: true,
           cajero: { select: { id: true, nombre: true, email: true } },
+          pedido: {
+            include: {
+              mesa: true,
+              detalles: { include: { plato: true } },
+            },
+          },
         },
       });
 

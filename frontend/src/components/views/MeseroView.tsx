@@ -84,6 +84,10 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
   const totalCuentaMesaActual = pedidosMesaActual.reduce((acc, p) => acc + Number(p.total), 0);
   const subtotalCuentaMesaActual = Number((totalCuentaMesaActual / 1.18).toFixed(2));
   const igvCuentaMesaActual = Number((totalCuentaMesaActual - subtotalCuentaMesaActual).toFixed(2));
+  const puedeGenerarCuenta =
+    pedidosEntregadosMesaActual.length > 0 &&
+    pedidosCocinandoMesaActual.length === 0 &&
+    pedidosListosMesaActual.length === 0;
 
   // Estado de ocupación de la mesa activa
   const isMesaActualOcupada =
@@ -569,13 +573,21 @@ export const MeseroView: React.FC<MeseroViewProps> = ({
             {isMesaActualOcupada && (
               <div className="mt-3.5 pt-3 border-t border-sand-100 space-y-2.5">
                 {pedidosMesaActual.length > 0 && (
-                  <button
-                    onClick={() => setShowCuentaModal(true)}
-                    className="w-full flex items-center justify-center space-x-1.5 rounded-xl bg-sage-600 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-sage-700 btn-action shadow-xs transition-all"
-                  >
-                    <Receipt className="h-4 w-4" />
-                    <span>Generar Cuenta (S/ {totalCuentaMesaActual.toFixed(2)})</span>
-                  </button>
+                  <div className="space-y-1.5">
+                    <button
+                      onClick={() => setShowCuentaModal(true)}
+                      disabled={!puedeGenerarCuenta}
+                      className="w-full flex items-center justify-center space-x-1.5 rounded-xl bg-sage-600 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-sage-700 disabled:bg-sand-200 disabled:text-charcoal-500 disabled:cursor-not-allowed btn-action shadow-xs transition-all"
+                    >
+                      <Receipt className="h-4 w-4" />
+                      <span>Generar Cuenta (S/ {totalCuentaMesaActual.toFixed(2)})</span>
+                    </button>
+                    {!puedeGenerarCuenta && (
+                      <p className="text-[11px] text-center text-charcoal-500">
+                        Disponible cuando todos los ítems estén entregados en mesa
+                      </p>
+                    )}
+                  </div>
                 )}
 
                 <div className="flex justify-end">

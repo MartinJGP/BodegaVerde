@@ -211,8 +211,14 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
       );
 
       setShowCobroModal(false);
+      setTicketParaVer({
+        ...res.comprobante,
+        pedido: res.comprobante.pedido || {
+          ...pedidoActivoMesa,
+          mesa: selectedMesa || pedidoActivoMesa.mesa,
+        },
+      });
       setSelectedMesa(null);
-      setTicketParaVer(res.comprobante);
       onCobroCompletado();
       loadHistorial();
     } catch (err: any) {
