@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { EstadoMesa, EstadoPedido } from '@prisma/client';
 
 @Injectable()
 export class MesasService {
@@ -14,7 +15,7 @@ export class MesasService {
       where: { id },
       include: {
         pedidos: {
-          where: { estado: { notIn: ['ENTREGADO', 'CANCELADO'] } },
+          where: { estado: { notIn: ['ENTREGADO', 'CANCELADO', 'PAGADO'] } },
           include: { detalles: { include: { plato: true } } }
         }
       }
@@ -27,7 +28,30 @@ export class MesasService {
     return this.prisma.mesa.create({ data });
   }
 
-  update(id: number, data: any) {
-    return this.prisma.mesa.update({ where: { id }, data });
+  async update(id: number, data: any) {
+    if (data?.estado === EstadoMesa.DISPONIBLE) {
+      return this.prisma.$transaction(async (tx) => {
+        const abiertos = await tx.pedido.findMany({
+          where: {
+            mesaId: id,
+            estado: { notIn: [EstadoPedido.PAGADO, EstadoPedido.CANCELADO] },
+          },
+          select: { id: true },
+        });
+
+        if (abiertos.length > 0) {
+          await tx.pedido.updateMany({
+            where: { id: { in: abiertos.map((p) => p.id) } },
+            data: { estado: EstadoPedido.CANCELADO, fechaCierre: new Date() },
+          });
+        }
+
+        const mesaActualizada = await tx.mesa.update({ where: { id }, data });
+        return { mesaActualizada, cancelledPedidoIds: abiertos.map((p) => p.id) };
+      });
+    }
+
+    const mesaActualizada = await this.prisma.mesa.update({ where: { id }, data });
+    return { mesaActualizada, cancelledPedidoIds: [] as number[] };
   }
 }

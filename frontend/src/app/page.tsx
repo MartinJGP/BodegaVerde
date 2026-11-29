@@ -194,6 +194,13 @@ export default function Home() {
       setMesas((prev) =>
         prev.map((m) => (m.id === mesaId ? { ...m, estado: 'DISPONIBLE' } : m))
       );
+      setPedidos((prev) =>
+        prev.map((p) =>
+          p.mesaId === mesaId && p.estado !== 'PAGADO' && p.estado !== 'CANCELADO'
+            ? { ...p, estado: 'CANCELADO' }
+            : p
+        )
+      );
       const mesaNum = mesas.find((m) => m.id === mesaId)?.numero || mesaId;
       showToast(`Mesa #${mesaNum} desocupada y disponible para nuevos clientes`, 'success');
       soundManager.playActionComplete();

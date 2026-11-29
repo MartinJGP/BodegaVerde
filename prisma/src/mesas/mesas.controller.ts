@@ -26,7 +26,14 @@ export class MesasController {
 
   @Patch(':id')
   async update(@Param('id') id: string, @Body() data: any) {
-    const mesaActualizada = await this.mesasService.update(+id, data);
+    const { mesaActualizada, cancelledPedidoIds } = await this.mesasService.update(+id, data);
+    for (const pedId of cancelledPedidoIds) {
+      this.pedidosGateway.notificarActualizacionEstado({
+        id: pedId,
+        mesaId: +id,
+        estado: 'CANCELADO',
+      });
+    }
     this.pedidosGateway.notificarMesaActualizada(mesaActualizada);
     return mesaActualizada;
   }
