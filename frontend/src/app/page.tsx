@@ -20,6 +20,7 @@ import {
 } from '@/types';
 
 const SESSION_KEY = 'bodega_verde_session';
+const THEME_KEY = 'bodega_verde_theme';
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 interface SessionUser {
@@ -38,6 +39,7 @@ export default function Home() {
   const [currentTab, setCurrentTab] = useState<'mesero' | 'cocina' | 'caja'>('mesero');
   const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [isDark, setIsDark] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
 
   const [mesas, setMesas] = useState<Mesa[]>([]);
@@ -221,9 +223,17 @@ export default function Home() {
     }
   };
 
-  // restaurar sesion de 1 dia si existe y no ha vencido
+  // restaurar sesion de 1 dia y preferencia de tema (claro / gris oscuro)
   useEffect(() => {
     try {
+      const savedTheme = window.localStorage.getItem(THEME_KEY);
+      if (savedTheme === 'dark') {
+        setIsDark(true);
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+
       const raw = window.localStorage.getItem(SESSION_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
@@ -240,6 +250,20 @@ export default function Home() {
       setAuthChecked(true);
     }
   }, []);
+
+  const toggleTheme = () => {
+    setIsDark((prev) => {
+      const next = !prev;
+      if (next) {
+        document.documentElement.classList.add('dark');
+        window.localStorage.setItem(THEME_KEY, 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        window.localStorage.setItem(THEME_KEY, 'light');
+      }
+      return next;
+    });
+  };
 
   const handleLoginSuccess = (payload: {
     access_token: string;
@@ -270,8 +294,10 @@ export default function Home() {
 
   if (!authChecked) {
     return (
-      <div className="min-h-screen bg-sand-50 flex items-center justify-center">
-        <span className="text-xs text-charcoal-500">Verificando sesión...</span>
+      <div className="min-h-screen bg-sand-50 dark:bg-slateSurface-900 flex items-center justify-center">
+        <span className="text-xs font-medium text-charcoal-500 dark:text-[#A8B0AB]">
+          Verificando sesión...
+        </span>
       </div>
     );
   }
@@ -279,7 +305,11 @@ export default function Home() {
   if (!currentUser) {
     return (
       <>
-        <LoginModal onLoginSuccess={handleLoginSuccess} />
+        <LoginModal
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+          onLoginSuccess={handleLoginSuccess}
+        />
         {toast && (
           <NotificationToast
             message={toast.message}
@@ -296,7 +326,7 @@ export default function Home() {
   const canCaja = currentUser.rol === 'ADMIN' || currentUser.rol === 'CAJERO';
 
   return (
-    <div className="min-h-screen bg-sand-50 flex flex-col">
+    <div className="min-h-screen bg-sand-50 dark:bg-slateSurface-900 flex flex-col transition-colors">
       {/* Barra Superior con selector según rol */}
       <Header
         currentTab={currentTab}
@@ -304,6 +334,8 @@ export default function Home() {
         currentUser={currentUser}
         onLogout={handleLogout}
         isConnected={isConnected}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
         pedidosListosCount={pedidosListosCount}
         cuentasPendientesCount={cuentasPendientesCount}
       />
@@ -312,7 +344,7 @@ export default function Home() {
       <main className="flex-1">
         {loading ? (
           <div className="flex h-64 items-center justify-center">
-            <div className="flex items-center space-x-2 text-xs text-charcoal-700/60">
+            <div className="flex items-center space-x-2 text-xs text-charcoal-700/60 dark:text-[#A8B0AB]">
               <span className="h-2 w-2 rounded-full bg-sage-500 animate-pulse" />
               <span>Cargando datos del sistema...</span>
             </div>

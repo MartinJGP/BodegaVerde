@@ -14,14 +14,18 @@ export const NotificationToast: React.FC<ToastProps> = ({ message, type = 'succe
   const isAlert = type === 'alert';
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex items-center space-x-3 rounded-lg border bg-white px-4 py-3 shadow-md animate-feedback border-sand-200">
+    <div
+      role="status"
+      aria-live="polite"
+      className="no-print fixed bottom-5 right-5 z-50 flex items-center space-x-3 rounded-2xl border bg-white dark:bg-slateSurface-800 px-4 py-3 shadow-lg animate-feedback border-sand-200 dark:border-slateSurface-600"
+    >
       <div
-        className={`flex h-7 w-7 items-center justify-center rounded-full ${
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
           isSuccess
-            ? 'bg-sage-100 text-sage-600'
+            ? 'bg-sage-100 dark:bg-sage-900/60 text-sage-700 dark:text-sage-300'
             : isAlert
-            ? 'bg-amberPastel-100 text-amberPastel-600'
-            : 'bg-terracotta-100 text-terracotta-600'
+            ? 'bg-amberPastel-100 dark:bg-amberPastel-900/60 text-amberPastel-700 dark:text-amberPastel-300'
+            : 'bg-terracotta-100 dark:bg-terracotta-900/60 text-terracotta-700 dark:text-terracotta-300'
         }`}
       >
         {isSuccess ? (
@@ -30,12 +34,15 @@ export const NotificationToast: React.FC<ToastProps> = ({ message, type = 'succe
           <AlertCircle className="h-4 w-4" />
         )}
       </div>
-      <p className="text-xs font-medium text-charcoal-900 max-w-xs">{message}</p>
+      <p className="text-xs sm:text-sm font-medium text-charcoal-900 dark:text-[#F0F2EF] max-w-xs">
+        {message}
+      </p>
       <button
         onClick={onClose}
-        className="text-charcoal-700/50 hover:text-charcoal-800 btn-action"
+        aria-label="Cerrar notificación"
+        className="rounded-lg p-1 text-charcoal-500 dark:text-[#A8B0AB] hover:text-charcoal-800 dark:hover:text-[#F0F2EF] btn-action"
       >
-        <X className="h-3.5 w-3.5" />
+        <X className="h-4 w-4" />
       </button>
     </div>
   );
