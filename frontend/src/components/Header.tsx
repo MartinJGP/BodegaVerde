@@ -21,7 +21,6 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectTab,
   currentUser,
   onLogout,
-  isConnected,
   isDark,
   onToggleTheme,
   pedidosListosCount = 0,
@@ -102,17 +101,9 @@ export const Header: React.FC<HeaderProps> = ({
               <Leaf className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <div className="flex items-center space-x-2">
-                <h1 className="text-base sm:text-lg font-bold tracking-tight text-charcoal-900 dark:text-[#F0F2EF] truncate leading-tight">
-                  La Bodega Verde
-                </h1>
-                <span
-                  title={isConnected ? 'Conectado en tiempo real' : 'Reconectando...'}
-                  className={`h-2 w-2 shrink-0 rounded-full ${
-                    isConnected ? 'bg-sage-500' : 'bg-amberPastel-500 animate-pulse'
-                  }`}
-                />
-              </div>
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-charcoal-900 dark:text-[#F0F2EF] truncate leading-tight">
+                La Bodega Verde
+              </h1>
               <p className="text-xs font-medium text-charcoal-500 dark:text-[#A8B0AB] truncate">
                 Barranco, Lima
               </p>
