@@ -5,9 +5,12 @@ export const metadata: Metadata = {
   title: 'La Bodega Verde — Sistema de Comandas y Caja',
   description: 'Sistema web gastronómico para gestión de salón, cocina y facturación',
   icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon.ico',
-    apple: '/icon.png',
+    icon: [
+      { url: '/favicon.ico?v=2', sizes: 'any' },
+      { url: '/icon.png?v=2', type: 'image/png', sizes: '512x512' },
+    ],
+    shortcut: '/favicon.ico?v=2',
+    apple: '/icon.png?v=2',
   },
 };
 
