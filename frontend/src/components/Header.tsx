@@ -93,7 +93,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-30 border-b border-sand-200 dark:border-slateSurface-600 bg-white/95 dark:bg-slateSurface-800/95 backdrop-blur-md shadow-2xs transition-colors">
-      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+      <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6">
         <div className="flex items-center justify-between gap-3">
           {/* Identidad de Marca */}
           <div className="flex items-center space-x-3 min-w-0">
