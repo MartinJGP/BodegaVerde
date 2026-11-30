@@ -1,7 +1,7 @@
 # ==========================================
 # Etapa 1: Compilación y dependencias (Builder)
 # ==========================================
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ COPY package*.json ./
 COPY prisma ./prisma/
 
 # instalacion de dependencias y generacion del cliente prisma
-RUN npm ci
+RUN npm install --no-audit --no-fund
 RUN npx prisma generate
 
 # copiar codigo fuente y compilar a javascript
@@ -23,7 +23,7 @@ RUN npm run build
 # ==========================================
 # Etapa 2: Imagen final de ejecucion (Runner)
 # ==========================================
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 
 WORKDIR /app
 
@@ -34,7 +34,7 @@ ENV PORT=3001
 
 # copiar solo dependencias de produccion y artefactos compilados
 COPY package*.json ./
-RUN npm ci --omit=dev
+RUN npm install --omit=dev --no-audit --no-fund
 
 COPY prisma ./prisma/
 RUN npx prisma generate
