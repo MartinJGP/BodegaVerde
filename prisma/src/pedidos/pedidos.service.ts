@@ -59,6 +59,15 @@ export class PedidosService {
         userValidoId = primerUsuario.id;
       }
 
+      for (const detalle of dto.detalles) {
+        const plato = await tx.plato.findUnique({ where: { id: detalle.platoId } });
+        if (!plato || !plato.activo) {
+          throw new BadRequestException(
+            `El plato "${plato?.nombre || '#' + detalle.platoId}" se encuentra agotado`
+          );
+        }
+      }
+
       const pedido = await tx.pedido.create({
         data: {
           mesaId: dto.mesaId,
@@ -86,7 +95,7 @@ export class PedidosService {
         data: { estado: EstadoMesa.OCUPADA }
       });
 
-      // deduccion de insumos por receta
+      // deduccion de insumos por receta (sin bloquear ventas de platos activos)
       for (const detalle of dto.detalles) {
         const receta = await tx.recetaDetalle.findMany({
           where: { platoId: detalle.platoId }
@@ -94,18 +103,15 @@ export class PedidosService {
 
         for (const ingrediente of receta) {
           const cantRequerida = Number(ingrediente.cantidadRequerida) * detalle.cantidad;
-          
+
           const insumo = await tx.insumo.findUnique({
             where: { id: ingrediente.insumoId }
           });
 
-          if (!insumo || Number(insumo.stockActual) < cantRequerida) {
-            throw new BadRequestException(
-              `Stock insuficiente para el insumo #${ingrediente.insumoId} (${insumo?.nombre || 'desconocido'}). Se requieren ${cantRequerida} ${insumo?.unidadMedida || ''}, disponible: ${insumo?.stockActual || 0}`
-            );
-          }
+          if (!insumo) continue;
 
-          const stockResultante = Number(insumo.stockActual) - cantRequerida;
+          const stockAnterior = Number(insumo.stockActual);
+          const stockResultante = Math.max(0, Number((stockAnterior - cantRequerida).toFixed(3)));
           await tx.insumo.update({
             where: { id: insumo.id },
             data: { stockActual: stockResultante }

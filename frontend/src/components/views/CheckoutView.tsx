@@ -104,39 +104,45 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
     return mesasConCuentaActiva.find((m) => m.id === selectedMesa.id) || null;
   }, [selectedMesa, mesasConCuentaActiva]);
 
+  const pedidosActivosMesa = useMemo(() => {
+    return mesaSeleccionadaActual?.pedidosActivos || [];
+  }, [mesaSeleccionadaActual]);
+
   const pedidoActivoMesa = useMemo(() => {
-    if (!mesaSeleccionadaActual) return null;
-    return (
-      pedidos.find(
-        (p) =>
-          p.mesaId === mesaSeleccionadaActual.id &&
-          p.estado !== 'PAGADO' &&
-          p.estado !== 'CANCELADO'
-      ) || null
+    return pedidosActivosMesa[0] || null;
+  }, [pedidosActivosMesa]);
+
+  const totalCuentaMesa = useMemo(() => {
+    return Number(
+      pedidosActivosMesa.reduce((acc, p) => acc + Number(p.total), 0).toFixed(2)
     );
-  }, [mesaSeleccionadaActual, pedidos]);
+  }, [pedidosActivosMesa]);
+
+  const detallesCuentaMesa = useMemo(() => {
+    return pedidosActivosMesa.flatMap((p) => p.detalles || []);
+  }, [pedidosActivosMesa]);
 
   // calculo de base imponible e igv 18%
   const calculosPrecuenta = useMemo(() => {
-    if (!pedidoActivoMesa) return { subtotal: 0, igv: 0, total: 0 };
-    const total = Number(pedidoActivoMesa.total);
+    if (pedidosActivosMesa.length === 0) return { subtotal: 0, igv: 0, total: 0 };
+    const total = totalCuentaMesa;
     const subtotal = Number((total / 1.18).toFixed(2));
     const igv = Number((total - subtotal).toFixed(2));
     return { subtotal, igv, total };
-  }, [pedidoActivoMesa]);
+  }, [pedidosActivosMesa.length, totalCuentaMesa]);
 
   const vueltoCalculado = useMemo(() => {
-    if (metodoPago !== 'EFECTIVO' || !montoRecibido || !pedidoActivoMesa) return 0;
+    if (metodoPago !== 'EFECTIVO' || !montoRecibido || pedidosActivosMesa.length === 0) return 0;
     const recibido = parseFloat(montoRecibido);
-    const total = Number(pedidoActivoMesa.total);
+    const total = totalCuentaMesa;
     if (isNaN(recibido) || recibido < total) return 0;
     return Number((recibido - total).toFixed(2));
-  }, [metodoPago, montoRecibido, pedidoActivoMesa]);
+  }, [metodoPago, montoRecibido, pedidosActivosMesa.length, totalCuentaMesa]);
 
   // denominaciones de efectivo rapido
   const quickCashOptions = useMemo(() => {
-    if (!pedidoActivoMesa) return [];
-    const total = Number(pedidoActivoMesa.total);
+    if (pedidosActivosMesa.length === 0) return [];
+    const total = totalCuentaMesa;
     const list: number[] = [total];
 
     const roundTen = Math.ceil(total / 10) * 10;
@@ -151,22 +157,23 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
     });
 
     return list.slice(0, 4);
-  }, [pedidoActivoMesa]);
+  }, [pedidosActivosMesa.length, totalCuentaMesa]);
 
   const handleIniciarCobro = (mesa: Mesa) => {
     setSelectedMesa(mesa);
-    const ped = pedidos.find(
+    const peds = pedidos.filter(
       (p) => p.mesaId === mesa.id && p.estado !== 'PAGADO' && p.estado !== 'CANCELADO'
     );
-    if (!ped) {
+    if (peds.length === 0) {
       showToast('No se encontró un pedido activo en esta mesa', 'alert');
       return;
     }
+    const totalMesa = peds.reduce((acc, p) => acc + Number(p.total), 0);
     setTipoComprobante('BOLETA');
     setClienteNombre('');
     setClienteDocumento('');
     setMetodoPago('EFECTIVO');
-    setMontoRecibido(String(Number(ped.total).toFixed(2)));
+    setMontoRecibido(String(totalMesa.toFixed(2)));
     setReferenciaPago('');
     setMostrarCamposCliente(false);
     setShowCobroModal(true);
@@ -174,7 +181,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
 
   const handleConfirmarCobro = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pedidoActivoMesa) return;
+    if (!pedidoActivoMesa || pedidosActivosMesa.length === 0) return;
 
     if (tipoComprobante === 'FACTURA' && (!clienteDocumento || clienteDocumento.length !== 11)) {
       showToast('La factura requiere un número de RUC válido de 11 dígitos', 'alert');
@@ -183,7 +190,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
 
     if (metodoPago === 'EFECTIVO') {
       const recibido = parseFloat(montoRecibido);
-      if (isNaN(recibido) || recibido < Number(pedidoActivoMesa.total)) {
+      if (isNaN(recibido) || recibido < totalCuentaMesa) {
         showToast('El monto recibido en efectivo no puede ser menor al total', 'alert');
         return;
       }
@@ -193,6 +200,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
     try {
       const res = await api.emitirComprobante({
         pedidoId: pedidoActivoMesa.id,
+        pedidoIds: pedidosActivosMesa.map((p) => p.id),
         cajeroId: currentUserId,
         tipo: tipoComprobante,
         clienteNombre:
@@ -202,7 +210,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
         pagos: [
           {
             metodoPago,
-            monto: Number(pedidoActivoMesa.total),
+            monto: totalCuentaMesa,
             montoRecibido: metodoPago === 'EFECTIVO' ? parseFloat(montoRecibido) : undefined,
             vuelto: metodoPago === 'EFECTIVO' ? vueltoCalculado : undefined,
             referencia: referenciaPago.trim() || undefined,
@@ -221,6 +229,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
         ...res.comprobante,
         pedido: res.comprobante.pedido || {
           ...pedidoActivoMesa,
+          detalles: detallesCuentaMesa,
           mesa: selectedMesa || pedidoActivoMesa.mesa,
         },
       });
@@ -298,6 +307,13 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                 {mesasConCuentaActiva.map((mesa) => {
                   const isSelected = mesaSeleccionadaActual?.id === mesa.id;
                   const pedido = mesa.pedidosActivos[0];
+                  const totalItemsMesa = mesa.pedidosActivos.reduce(
+                    (acc, p) => acc + (p.detalles?.length || 0),
+                    0
+                  );
+                  const etiquetasComandas = mesa.pedidosActivos
+                    .map((p) => `#${p.id}`)
+                    .join(', ');
                   return (
                     <div
                       key={mesa.id}
@@ -332,15 +348,17 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                         <div className="mt-3.5 border-t border-sand-100 dark:border-slateSurface-600 pt-3">
                           <div className="flex items-center justify-between text-xs sm:text-sm">
                             <span className="text-charcoal-600 dark:text-[#B4BCB7]">
-                              Comanda #{pedido.id}
+                              {mesa.pedidosActivos.length > 1
+                                ? `Comandas ${etiquetasComandas}`
+                                : `Comanda #${pedido.id}`}
                             </span>
                             <span className="font-bold text-sage-700 dark:text-sage-300 tabular-nums">
-                              S/ {Number(pedido.total).toFixed(2)}
+                              S/ {mesa.totalPendiente.toFixed(2)}
                             </span>
                           </div>
                           <p className="mt-1 text-xs text-charcoal-500 dark:text-[#A8B0AB] truncate">
                             Atendido por: {pedido.usuario?.nombre || 'Mesero'} ·{' '}
-                            {pedido.detalles?.length || 0} ítems
+                            {totalItemsMesa} {totalItemsMesa === 1 ? 'ítem' : 'ítems'}
                           </p>
                           <div className="mt-3.5 flex space-x-2">
                             <button
@@ -399,7 +417,11 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                 <div className="mt-4 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between text-xs text-charcoal-500 dark:text-[#A8B0AB] mb-2.5">
-                      <span>Comanda #{pedidoActivoMesa.id}</span>
+                      <span>
+                        {pedidosActivosMesa.length > 1
+                          ? `Comandas ${pedidosActivosMesa.map((p) => `#${p.id}`).join(', ')}`
+                          : `Comanda #${pedidoActivoMesa.id}`}
+                      </span>
                       <span>
                         {new Date(pedidoActivoMesa.fechaCreacion).toLocaleTimeString([], {
                           hour: '2-digit',
@@ -409,7 +431,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                     </div>
 
                     <div className="max-h-60 overflow-y-auto space-y-2.5 border-y border-sand-100 dark:border-slateSurface-600 py-3">
-                      {pedidoActivoMesa.detalles?.map((det, idx) => (
+                      {detallesCuentaMesa.map((det, idx) => (
                         <div key={idx} className="flex justify-between text-xs sm:text-sm">
                           <div className="pr-2">
                             <span className="font-medium text-charcoal-900 dark:text-[#F0F2EF]">
@@ -752,12 +774,16 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                   })}
                 </span>
               </div>
-              <p>Comanda #{pedidoActivoMesa.id}</p>
+              <p>
+                {pedidosActivosMesa.length > 1
+                  ? `Comandas: ${pedidosActivosMesa.map((p) => `#${p.id}`).join(', ')}`
+                  : `Comanda #${pedidoActivoMesa.id}`}
+              </p>
               <p>Atendido por: {pedidoActivoMesa.usuario?.nombre || 'Mesero'}</p>
             </div>
 
             <div className="py-2.5 max-h-56 print:max-h-none overflow-y-auto print:overflow-visible space-y-1.5 border-b border-dashed border-sand-300 dark:border-slateSurface-600 text-[11px]">
-              {pedidoActivoMesa.detalles?.map((det, idx) => (
+              {detallesCuentaMesa.map((det, idx) => (
                 <div
                   key={idx}
                   className="flex justify-between text-charcoal-800 dark:text-[#E2E6E3]"
@@ -841,9 +867,13 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                   Mesa #{selectedMesa.numero}
                 </span>
                 <span>·</span>
-                <span>Comanda #{pedidoActivoMesa.id}</span>
+                <span>
+                  {pedidosActivosMesa.length > 1
+                    ? `Comandas ${pedidosActivosMesa.map((p) => `#${p.id}`).join(', ')}`
+                    : `Comanda #${pedidoActivoMesa.id}`}
+                </span>
                 <span>·</span>
-                <span>{pedidoActivoMesa.detalles?.length || 0} ítems</span>
+                <span>{detallesCuentaMesa.length} ítems</span>
               </div>
               <button
                 type="button"
@@ -863,7 +893,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                 <span className="text-2xl font-medium text-charcoal-400 dark:text-[#8E9791] mr-1">
                   S/
                 </span>
-                {Number(pedidoActivoMesa.total).toFixed(2)}
+                {totalCuentaMesa.toFixed(2)}
               </div>
               <div className="mt-1.5 text-[11px] text-charcoal-500 dark:text-[#A8B0AB] font-medium tabular-nums">
                 Base S/ {calculosPrecuenta.subtotal.toFixed(2)} · IGV (18%) S/{' '}
@@ -1015,7 +1045,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                               : 'border-sand-200 dark:border-slateSurface-600 bg-white dark:bg-slateSurface-700 text-charcoal-800 dark:text-[#E2E6E3] hover:bg-sand-50 dark:hover:bg-slateSurface-600'
                           }`}
                         >
-                          {opt === Number(pedidoActivoMesa.total)
+                          {opt === totalCuentaMesa
                             ? `Exacto S/ ${opt.toFixed(2)}`
                             : `S/ ${opt.toFixed(2)}`}
                         </button>
@@ -1089,7 +1119,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
                     <>
                       <CheckCircle2 className="h-4 w-4" />
                       <span>
-                        Cobrar S/ {Number(pedidoActivoMesa.total).toFixed(2)} y Liberar Mesa
+                        Cobrar S/ {totalCuentaMesa.toFixed(2)} y Liberar Mesa
                       </span>
                     </>
                   )}

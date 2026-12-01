@@ -155,6 +155,7 @@ export const api = {
   getResumenCajaDiario: () => request<ResumenCajaDiario>('/comprobantes/resumen/diario'),
   emitirComprobante: (data: {
     pedidoId: number;
+    pedidoIds?: number[];
     cajeroId?: number;
     tipo: TipoComprobante;
     clienteNombre?: string;

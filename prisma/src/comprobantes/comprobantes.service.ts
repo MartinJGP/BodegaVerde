@@ -13,6 +13,7 @@ export interface CreatePagoInput {
 
 export interface CreateComprobanteInput {
   pedidoId: number;
+  pedidoIds?: number[];
   cajeroId?: number;
   tipo: TipoComprobante;
   clienteNombre?: string;
@@ -164,6 +165,55 @@ export class ComprobantesService {
         throw new BadRequestException(`El pedido #${dto.pedidoId} ya se encuentra pagado`);
       }
 
+      // consolidar multiples comandas de la misma mesa en un solo comprobante si aplica
+      const idsSolicitados = Array.from(
+        new Set([...(dto.pedidoIds || []), pedido.id].filter(Boolean))
+      );
+      const pedidosExtra = idsSolicitados.length > 1
+        ? await tx.pedido.findMany({
+            where: {
+              id: { in: idsSolicitados.filter((id) => id !== pedido.id) },
+              mesaId: pedido.mesaId,
+              estado: { notIn: [EstadoPedido.PAGADO, EstadoPedido.CANCELADO] },
+            },
+            include: { comprobante: true },
+          })
+        : [];
+
+      const extraIds = pedidosExtra.filter((p) => !p.comprobante).map((p) => p.id);
+      let total = Number(pedido.total);
+      const pedidosExtraCerrados: any[] = [];
+
+      if (extraIds.length > 0) {
+        total = Number(
+          (
+            total +
+            pedidosExtra
+              .filter((p) => !p.comprobante)
+              .reduce((acc, p) => acc + Number(p.total), 0)
+          ).toFixed(2)
+        );
+
+        await tx.pedidoDetalle.updateMany({
+          where: { pedidoId: { in: extraIds } },
+          data: { pedidoId: pedido.id },
+        });
+
+        await tx.pedido.update({
+          where: { id: pedido.id },
+          data: { total },
+        });
+
+        for (const extraId of extraIds) {
+          const extraCerrado = await tx.pedido.update({
+            where: { id: extraId },
+            data: { estado: EstadoPedido.PAGADO, fechaCierre: new Date() },
+            include: { mesa: true },
+          });
+          pedidosExtraCerrados.push(extraCerrado);
+        }
+      }
+
       let cajeroId = dto.cajeroId;
       if (cajeroId) {
         const existe = await tx.usuario.findUnique({ where: { id: cajeroId } });
@@ -176,7 +226,6 @@ export class ComprobantesService {
       }
 
       // calculo de base e igv 18%
-      const total = Number(pedido.total);
       const subtotal = Number((total / 1.18).toFixed(2));
       const igv = Number((total - subtotal).toFixed(2));
 
@@ -250,6 +299,9 @@ export class ComprobantesService {
       }
 
       this.pedidosGateway.notificarActualizacionEstado(pedidoActualizado);
+      for (const extra of pedidosExtraCerrados) {
+        this.pedidosGateway.notificarActualizacionEstado(extra);
+      }
       if (mesaLiberada) {
         this.pedidosGateway.notificarMesaActualizada(mesaLiberada);
       }
