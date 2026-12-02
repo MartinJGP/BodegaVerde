@@ -1,114 +1,91 @@
-# 🌿 La Bodega Verde — Sistema Web para la Gestión de Comandas y Facturación
+# La Bodega Verde — Sistema de Comandas, Cocina y Facturación
 
-Sistema web integral en tiempo real para la gestión operativa de restaurante y cafetería, diseñado con arquitectura desacoplada: **Frontend en Next.js 14** (App Router, Tailwind CSS, Lucide Icons, WebSockets) y **Backend en NestJS** con **Prisma ORM** y **PostgreSQL (Supabase)**.
+Sistema web en tiempo real para la operación integral de restaurante y cafetería (**Salón – Cocina – Caja**), desarrollado con arquitectura desacoplada: **Next.js 14 + Tailwind CSS + Socket.io Client** en el frontend y **NestJS + Prisma ORM + Socket.io** sobre **PostgreSQL (Supabase)** en el backend.
 
 ---
 
-## 🚀 Arquitectura del Proyecto
+## Arquitectura del Repositorio
 
 ```text
 BodegaVerde/
-├── frontend/                 # Aplicación Cliente (Next.js 14 + Tailwind CSS)
+├── frontend/                 # Cliente Web SPA (Next.js 14 App Router + Tailwind CSS)
+│   ├── public/               # Íconos del sistema (favicon.ico, icon.png)
 │   ├── src/
-│   │   ├── app/              # Páginas y layout global
-│   │   ├── components/       # Modales, cabecera, alertas sonoras
-│   │   │   └── views/        # Vistas: MeseroView, CocinaView, CheckoutView (Caja)
-│   │   ├── lib/              # Cliente API REST y WebSockets (Socket.io)
-│   │   └── types/            # Definiciones de TypeScript
-│   ├── vercel.json           # Configuración optimizada para Vercel
-│   └── package.json
+│   │   ├── app/              # Layout global, estilos de impresión y página principal
+│   │   ├── components/       # Cabecera, Login por roles, notificaciones y vistas
+│   │   │   └── views/        # MeseroView (POS 3 zonas), CocinaView (KDS), CheckoutView (Caja)
+│   │   ├── lib/              # Cliente REST, WebSockets (Socket.io) y alertas Web Audio
+│   │   └── types/            # Contratos TypeScript
+│   ├── Dockerfile
+│   └── vercel.json
 │
-├── prisma/                   # Backend API (NestJS + Prisma + Socket.io Gateway)
-│   ├── prisma/               # Esquema de base de datos y migraciones
-│   │   └── schema.prisma     # Modelos: Mesa, Pedido, DetallePedido, Plato, Comprobante, Pago, Usuario
-│   ├── src/                  # Módulos: pedidos, comprobantes, mesas, platos, auth, websockets
-│   └── package.json
+├── prisma/                   # Backend API (NestJS 12 + Prisma ORM + Socket.io Gateway)
+│   ├── prisma/               # schema.prisma, migraciones y seed inicial
+│   ├── src/                  # Módulos: auth, usuarios, mesas, categorias, platos, pedidos, comprobantes
+│   └── Dockerfile
 │
-├── iniciar-proyecto.bat      # Script automatizado para inicio en Windows
-└── README.md                 # Documentación técnica
+├── docker-compose.yml        # Orquestación Docker (frontend + backend)
+├── iniciar-proyecto.bat      # Script de inicio rápido en Windows
+└── README.md
 ```
 
 ---
 
-## 📋 Módulos y Funcionalidades
+## Módulos Principales
 
-### 1. 🍽️ Terminal de Mesero (POS Táctil)
-- **Gestión visual de mesas:** Estados en tiempo real (*Disponible*, *Ocupada*, *En Pago*).
-- **Toma ágil de pedidos:** Navegación por categorías con notas personalizadas para cocina.
-- **Notificaciones sonoras y visuales:** Alerta instantánea vía WebSockets cuando cocina marca un pedido como *"LISTO"*.
-- **Control de estado:** Consulta de estado de comanda y alertas de mesas activas.
+### 1. Terminal de Mesero (POS Responsivo para Tablet / Móvil / Desktop)
+- **Diseño POS de 3 zonas:** Barra lateral fija de mesas con estado en tiempo real (*Libre*, *En cola*, *Cocinando*, *¡Listo!*, *Ocupada*, *En pago*), carta central filtrable sin scroll horizontal y panel de ticket unificado (con drawer deslizable en tablets verticales y celulares).
+- **Toma de comandas:** Selección rápida con controles inline (`- / +`), notas personalizadas para cocina y envío instantáneo por WebSockets.
+- **Alertas y pre-cuenta:** Aviso visual y sonoro cuando cocina marca un pedido como listo, confirmación de entrega en mesa, liberación excepcional de mesa y generación/impresión limpia de pre-cuenta con Base Imponible e I.G.V. (18%).
 
-### 2. 👨‍🍳 Pantalla de Cocina
-- **Cola de comandas en vivo:** Actualización en tiempo real sin recargar página vía WebSockets.
-- **Flujo de estados:** *Pendiente* ➔ *En Preparación* ➔ *Listo*.
-- **Gestión visual de preparación:** Identificación de platos, cantidades y especificaciones del cliente.
+### 2. Pantalla de Cocina (KDS en Tiempo Real)
+- **Cola FIFO en vivo:** Comandas ordenadas cronológicamente con reloj de espera, filtros por estado (*Todas*, *Pendientes*, *Preparando*, *Listas*) y formato adaptable a pantallas cuadradas, tablets y monitores.
+- **Control de disponibilidad de carta:** Alterna ítems entre *Disponible* y *Agotado*, bloqueando al instante su selección en los terminales de mesero vía WebSockets.
 
-### 3. 💳 Terminal de Caja (Checkout & Facturación)
-- **Pre-cuenta en mesa:** Visualización detallada de consumos con desglose fiscal (Base Imponible e I.G.V. 18%).
-- **Emisión de comprobantes:** Generación de Boletas de Venta (`B001`) y Facturas Electrónicas (`F001`) con correlativo automático.
-- **Cobro multi-método:** Pago en Efectivo con cálculo inteligente de vuelto, Tarjeta, Yape y Plin con número de operación.
-- **Liberación de mesa en tiempo real:** Cierre de cuenta y cambio automático del estado de la mesa a *Disponible* vía WebSockets.
-- **Historial y Arqueo de Caja:** Auditoría de comprobantes emitidos y balance recaudado por método de pago.
+### 3. Terminal de Caja (Checkout, Facturación y Arqueo)
+- **Cobro consolidado por mesa:** Visualiza mesas en espera de cobro (`EN_PAGO`), detalle previo de consumo (`Ver Cuenta`) y unifica múltiples comandas de una misma mesa en un único comprobante.
+- **Emisión de comprobantes:** Boletas (`B001`) y Facturas (`F001`) con correlativo automático, datos del cliente (DNI/RUC), número de mesa e impresión limpia.
+- **Cobro multi-método y liberación automática:** Efectivo con cálculo de vuelto y montos rápidos, Tarjeta POS, Yape y Plin; al confirmar el pago, la mesa pasa automáticamente a *Disponible*.
+- **Arqueo de Caja diario:** Resumen recaudado por medio de pago, ranking de ítems vendidos y libro diario con reimpresión de tickets.
+
+### 4. Acceso, Usabilidad y Diseño
+- **Control de acceso por roles:** Autenticación JWT con sesión de 24 horas para `ADMIN`, `MESERO`, `COCINERO` y `CAJERO`.
+- **Tema adaptable:** Modo claro botánico y modo gris oscuro suave persistido en `localStorage`.
 
 ---
 
-## 💻 Ejecución Local
+## Ejecución Local
 
-### Opción 1: Inicio Rápido (Windows)
-Doble clic en el archivo `iniciar-proyecto.bat` para iniciar automáticamente el backend (puerto `3001`) y el frontend (puerto `3000`).
+### Inicio rápido en Windows
+Ejecuta `iniciar-proyecto.bat` para levantar el backend (`http://localhost:3001`) y el frontend (`http://localhost:3000`).
 
-### Opción 2: Inicio Manual
+### Inicio manual
 
-#### 1. Backend (NestJS)
+#### Backend (NestJS + Prisma)
 ```bash
 cd prisma
 npm install
-# Crear archivo .env basado en .env.example con tu DATABASE_URL
+# Configura .env basado en .env.example (DATABASE_URL, JWT_SECRET, PORT)
 npx prisma generate
 npm run start:dev
 ```
-*Backend disponible en:* `http://localhost:3001`
 
-#### 2. Frontend (Next.js)
+#### Frontend (Next.js 14)
 ```bash
 cd frontend
 npm install
+# Configura .env.local (NEXT_PUBLIC_API_URL y NEXT_PUBLIC_WS_URL)
 npm run dev
 ```
-*Frontend disponible en:* `http://localhost:3000`
+
+### Ejecución con Docker Compose
+```bash
+docker compose up --build
+```
 
 ---
 
-## ☁️ Guía de Despliegue en Vercel (Frontend)
-
-Para desplegar la aplicación cliente en **Vercel**:
-
-1. Ingresa a [Vercel](https://vercel.com) e inicia sesión con tu cuenta de GitHub.
-2. Haz clic en **"Add New..."** ➔ **"Project"**.
-3. Selecciona el repositorio **`MartinJGP/BodegaVerde`**.
-4. En la sección **Configure Project**:
-   - **Root Directory:** Haz clic en *Edit* y selecciona **`frontend`**.
-   - **Framework Preset:** Vercel detectará automáticamente **Next.js**.
-5. En la sección **Environment Variables**, añade:
-   - `NEXT_PUBLIC_API_URL`: URL pública de tu backend (ej. `https://tu-backend.onrender.com`).
-   - `NEXT_PUBLIC_WS_URL`: URL pública del WebSocket de tu backend (ej. `https://tu-backend.onrender.com`).
-6. Haz clic en **"Deploy"**.
-
----
-
-## 🛠️ Despliegue del Backend (Render / Railway / VPS)
-
-Dado que el backend utiliza **WebSockets persistentes (Socket.io)** y **Prisma ORM**, se recomienda alojarlo en un servicio con soporte de procesos continuos:
-
-- **Plataformas recomendadas:** [Render](https://render.com), [Railway](https://railway.app), o un VPS (Ubuntu / Docker).
-- **Variables requeridas:**
-  - `DATABASE_URL`: Cadena de conexión PostgreSQL (Supabase / Neon).
-  - `PORT`: `3001` (o la asignada por el proveedor).
-  - `JWT_SECRET`: Llave secreta para autenticación.
-- **Build Command:** `npm run build`
-- **Start Command:** `npm run start:prod`
-
----
-
-## 📄 Licencia
-Proyecto académico — Ciclo 9: Servicios Cloud.
+## Despliegue en la Nube
+- **Frontend (Vercel):** Configurar **Root Directory** en `frontend` y definir `NEXT_PUBLIC_API_URL` y `NEXT_PUBLIC_WS_URL`.
+- **Backend (Docker PaaS — Render / Back4app / Railway):** Configurar **Root Directory** en `prisma` usando `prisma/Dockerfile` (Node 22 Alpine), exponiendo el puerto configurado (`PORT`) y definiendo `DATABASE_URL` y `JWT_SECRET`.
+- **Base de Datos:** PostgreSQL 16 en **Supabase**.
